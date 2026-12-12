@@ -61,6 +61,7 @@ func NewTestService(t *testing.T) *TestService {
 
 // Cleanup closes resources after test.
 func (ts *TestService) Cleanup() {
+	ts.Service.CloseUploads()
 	ts.Store.Close()
 }
 

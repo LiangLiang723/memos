@@ -14,6 +14,18 @@
     "sign-in-tip": "Already have an account?",
     "sign-up-tip": "Don't have an account yet?"
   },
+  "calendarView": {
+    "month": "Change month",
+    "prev": "Previous month",
+    "next": "Next month",
+    "entries": "Memos · {{count}}",
+    "summary": "{{days}} days · {{total}} memos",
+    "updated": "By update date",
+    "created": "By creation date",
+    "retry": "Couldn’t load memos. Retry",
+    "write": "New memo",
+    "empty": "No memos on this day."
+  },
   "common": {
     "about": "About",
     "add": "Add",
@@ -120,6 +132,10 @@
     "wed": "Wed"
   },
   "editor": {
+    "upload-pause": "Pause",
+    "upload-resume": "Resume",
+    "upload-retry": "Retry",
+    "upload-failed": "Upload failed. Retry to continue.",
     "add-your-comment-here": "Add your comment here...",
     "any-thoughts": "Any thoughts...",
     "exit-focus-mode": "Exit Focus Mode",
@@ -263,6 +279,20 @@
     "go-to-home": "Go to Home"
   },
   "setting": {
+    "export": "Export data",
+    "export-section": {
+      "description": "Export this user’s memos, archived entries, comments and linked files in a ZIP with Markdown, JSON and attachment checksums.",
+      "account": "Account",
+      "privacy": "Keep this archive private. It includes private memos and locations. It excludes unlinked files, other users’ content and instance settings.",
+      "download": "Download ZIP",
+      "preparing": "Preparing archive…",
+      "saving": "Saving file…",
+      "done": "Export complete. Check your download.",
+      "busy": "Another export is running. Try again later.",
+      "failed": "Export failed. Check attachment storage, disk space and your session."
+    },
+    "secret-retained": "Leave blank to keep the stored secret",
+    "clear-map-secret": "Clear the AMap signing key",
     "access-token-section": {
       "access-token-copied-to-clipboard": "Access token copied to clipboard",
       "access-token-deleted": "Access token `{{description}}` deleted",
@@ -328,7 +358,7 @@
       "delete-member": "Delete Member",
       "delete-success": "{{username}} deleted successfully",
       "delete-warning": "Are you sure you want to delete {{username}}?",
-      "delete-warning-description": "THIS ACTION IS IRREVERSIBLE",
+      "delete-warning-description": "This permanently removes this account and its memos, comments and attachments. Export any data you want to keep first.",
       "restore-success": "{{username}} restored successfully",
       "user": "User"
     },

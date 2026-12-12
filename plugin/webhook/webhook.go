@@ -38,18 +38,24 @@ func safeDialContext(ctx context.Context, network, addr string) (net.Conn, error
 		return nil, errors.Errorf("webhook: invalid address %q", addr)
 	}
 
-	ips, err := net.DefaultResolver.LookupHost(ctx, host)
-	if err != nil {
-		return nil, errors.Wrapf(err, "webhook: failed to resolve host %q", host)
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil || len(ips) == 0 {
+		return nil, errors.New("webhook: failed to resolve target")
 	}
-
-	for _, ipStr := range ips {
-		if ip := net.ParseIP(ipStr); ip != nil && isReservedIP(ip) {
-			return nil, errors.Errorf("webhook: connection to reserved/private IP address is not allowed")
+	for _, ip := range ips {
+		if isReservedIP(ip.IP) {
+			return nil, errors.New("webhook: connection to reserved/private IP address is not allowed")
 		}
 	}
-
-	return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(host, port))
+	var dialErr error
+	for _, ip := range ips {
+		conn, err := (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+		if err == nil {
+			return conn, nil
+		}
+		dialErr = err
+	}
+	return nil, dialErr
 }
 
 type WebhookRequestPayload struct {

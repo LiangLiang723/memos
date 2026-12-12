@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { isEqual } from "lodash-es";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 import { getImageLocationCandidateDistanceMeters, setImageLocationCandidateDistanceMeters } from "@/components/map/map-setting";
 import { Button } from "@/components/ui/button";
@@ -26,12 +26,16 @@ const IMAGE_DISTANCE_OPTIONS = [200, 500, 1000];
 
 const MapSettings = () => {
   const t = useTranslate();
-  const { memoRelatedSetting: originalSetting, updateSetting, fetchSetting } = useInstance();
+  const { memoRelatedSetting: originalSetting, updateSetting } = useInstance();
   const [mapSetting, setMapSetting] = useState<InstanceSetting_MemoRelatedSetting_MapSetting>(
     getMapSettingWithDefaults(originalSetting.mapSetting),
   );
   const [savedImageDistanceMeters, setSavedImageDistanceMeters] = useState<number>(() => getImageLocationCandidateDistanceMeters());
   const [imageDistanceMeters, setImageDistanceMeters] = useState<number>(() => getImageLocationCandidateDistanceMeters());
+
+  useEffect(() => {
+    setMapSetting(getMapSettingWithDefaults(originalSetting.mapSetting));
+  }, [originalSetting.mapSetting]);
 
   const updatePartialMapSetting = (partial: Partial<InstanceSetting_MemoRelatedSetting_MapSetting>) => {
     const newMapSetting = create(InstanceSetting_MemoRelatedSetting_MapSettingSchema, {
@@ -67,7 +71,6 @@ const MapSettings = () => {
             },
           }),
         );
-        await fetchSetting(InstanceSetting_Key.MEMO_RELATED);
       }
 
       if (isImageDistanceChanged) {
@@ -112,7 +115,9 @@ const MapSettings = () => {
             <SettingRow label={t("setting.map-settings.amap-api-key")}>
               <Input
                 className="max-w-md"
-                placeholder={t("setting.map-settings.amap-api-key-placeholder")}
+                type="password"
+                autoComplete="new-password"
+                placeholder={mapSetting.hasAmapApiKey ? t("setting.secret-retained") : t("setting.map-settings.amap-api-key-placeholder")}
                 value={mapSetting.amapApiKey}
                 onChange={(event) => updatePartialMapSetting({ amapApiKey: event.target.value.trim() })}
               />
@@ -120,11 +125,26 @@ const MapSettings = () => {
             <SettingRow label={t("setting.map-settings.amap-security-key")}>
               <Input
                 className="max-w-md"
-                placeholder={t("setting.map-settings.amap-security-key-placeholder")}
+                type="password"
+                autoComplete="new-password"
+                disabled={mapSetting.clearAmapSecurityKey}
+                placeholder={
+                  mapSetting.hasAmapSecurityKey ? t("setting.secret-retained") : t("setting.map-settings.amap-security-key-placeholder")
+                }
                 value={mapSetting.amapSecurityKey}
                 onChange={(event) => updatePartialMapSetting({ amapSecurityKey: event.target.value.trim() })}
               />
             </SettingRow>
+            {mapSetting.hasAmapSecurityKey && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={mapSetting.clearAmapSecurityKey}
+                  onChange={(e) => updatePartialMapSetting({ clearAmapSecurityKey: e.target.checked, amapSecurityKey: "" })}
+                />
+                {t("setting.clear-map-secret")}
+              </label>
+            )}
           </>
         )}
 

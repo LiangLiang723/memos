@@ -14,6 +14,18 @@
     "sign-in-tip": "已有账户？",
     "sign-up-tip": "还没有账户？"
   },
+  "calendarView": {
+    "month": "切换月份",
+    "prev": "上个月",
+    "next": "下个月",
+    "entries": "{{count}} 条",
+    "summary": "本月记录 {{days}} 天 · {{total}} 条",
+    "updated": "按更新时间",
+    "created": "按创建时间",
+    "retry": "加载失败，点击重试",
+    "write": "写一条",
+    "empty": "这一天还没有记录。"
+  },
   "common": {
     "about": "关于",
     "add": "增加",
@@ -120,6 +132,10 @@
     "wed": "三"
   },
   "editor": {
+    "upload-pause": "暂停",
+    "upload-resume": "继续",
+    "upload-retry": "重试",
+    "upload-failed": "上传失败，可继续上传。",
     "add-your-comment-here": "请输入您的评论...",
     "any-thoughts": "此刻的想法...",
     "exit-focus-mode": "退出聚焦模式",
@@ -263,6 +279,20 @@
     "go-to-home": "回到首页"
   },
   "setting": {
+    "export": "数据导出",
+    "export-section": {
+      "description": "导出所选用户的全部笔记、归档、评论和关联附件。ZIP 内含 Markdown 正文、JSON 元数据和附件校验值。",
+      "account": "选择用户",
+      "privacy": "包含私密内容和位置信息，请妥善保管。未关联附件、其他用户的内容和实例配置不包含在内。",
+      "download": "下载 ZIP",
+      "preparing": "正在准备导出文件…",
+      "saving": "正在保存文件…",
+      "done": "已完成导出，请检查下载文件。",
+      "busy": "已有导出任务正在进行，请稍后重试。",
+      "failed": "导出失败，请检查附件是否完整、服务器剩余空间和登录状态。"
+    },
+    "secret-retained": "已配置，留空保留原密钥",
+    "clear-map-secret": "清除高德签名密钥",
     "access-token-section": {
       "access-token-copied-to-clipboard": "访问令牌已复制到剪贴板",
       "access-token-deleted": "访问令牌 `{{description}}` 已删除",
@@ -328,7 +358,7 @@
       "delete-member": "删除成员",
       "delete-success": "{{username}} 删除成功",
       "delete-warning": "您确定要删除 {{username}} 吗？",
-      "delete-warning-description": "此操作不可逆",
+      "delete-warning-description": "这将永久删除该成员的账号、笔记、评论和附件。请先导出需要保留的数据。",
       "restore-success": "{{username}} 恢复成功",
       "user": "普通用户"
     },

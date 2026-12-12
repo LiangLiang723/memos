@@ -7,7 +7,7 @@ import { LocationPicker } from "@/components/map";
 import { resolveLocationLabel } from "@/components/map/geocoding";
 import { getMapSettingWithDefaults } from "@/components/map/map-setting";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useInstance } from "@/contexts/InstanceContext";
 import { isAnimatedImageMimeType } from "@/utils/attachment";
 import { useTranslate } from "@/utils/i18n";
@@ -336,8 +336,6 @@ function PreviewImageDialog({ open, onOpenChange, imgUrls = [], mediaItems, init
           lat,
           lng,
           provider: mapSetting.provider,
-          amapApiKey: mapSetting.amapApiKey,
-          amapSecurityKey: mapSetting.amapSecurityKey,
           fallbackLabel: "",
         });
       }
@@ -490,7 +488,7 @@ function PreviewImageDialog({ open, onOpenChange, imgUrls = [], mediaItems, init
   useEffect(() => {
     if (!detailsOpen || !open || isCurrentVideo) return;
     void loadImageDetails();
-  }, [detailsOpen, open, currentIndex, isCurrentVideo, mapSetting.provider, mapSetting.amapApiKey]);
+  }, [detailsOpen, open, currentIndex, isCurrentVideo, mapSetting.provider]);
 
   useEffect(() => {
     if (!open || isCurrentVideo) return;
@@ -636,10 +634,12 @@ function PreviewImageDialog({ open, onOpenChange, imgUrls = [], mediaItems, init
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="!w-[100vw] !h-[100dvh] !max-w-[100vw] !max-h-[100dvh] p-0 border-0 shadow-none bg-transparent [&>button]:hidden"
+        showCloseButton={false}
+        className="!w-[100vw] !h-[100dvh] !max-w-[100vw] !max-h-[100dvh] p-0 border-0 shadow-none bg-transparent"
         aria-describedby="image-preview-description"
       >
-        <div className="fixed top-4 left-0 right-0 z-50 px-4 flex items-center justify-between pointer-events-none">
+        <DialogTitle className="sr-only">{currentMedia.filename || "媒体预览"}</DialogTitle>
+        <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-4 flex items-center justify-between pointer-events-none">
           {/* 左侧：照片详情 */}
           <div className="flex-1 pointer-events-auto flex justify-start">
             {!isCurrentVideo && (
@@ -701,7 +701,7 @@ function PreviewImageDialog({ open, onOpenChange, imgUrls = [], mediaItems, init
           </div>
         </div>
 
-        <div className="fixed bottom-4 left-4 z-50">
+        <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-50">
           <Button
             onClick={handleDownload}
             variant="secondary"
@@ -714,7 +714,7 @@ function PreviewImageDialog({ open, onOpenChange, imgUrls = [], mediaItems, init
           </Button>
         </div>
 
-        <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50">
+        <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 transform -translate-x-1/2 z-50">
           <div className="flex items-center gap-2">
             {resolvedMediaItems.length > 1 && (
               <>
@@ -816,7 +816,7 @@ function PreviewImageDialog({ open, onOpenChange, imgUrls = [], mediaItems, init
           ref={containerRef}
           className="w-full h-full flex items-center justify-center px-4 sm:px-8 overflow-hidden touch-none"
           style={{
-            paddingTop: "4.5rem",
+            paddingTop: "calc(env(safe-area-inset-top) + 4.5rem)",
             paddingBottom: "calc(env(safe-area-inset-bottom) + 6.5rem)",
           }}
           onClick={handleBackdropClick}

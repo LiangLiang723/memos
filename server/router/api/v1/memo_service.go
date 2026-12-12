@@ -28,6 +28,13 @@ func (s *APIV1Service) CreateMemo(ctx context.Context, request *v1pb.CreateMemoR
 		return nil, status.Errorf(codes.Unauthenticated, "user not authenticated")
 	}
 
+	if request.GetMemo() == nil {
+		return nil, status.Errorf(codes.InvalidArgument, "memo is required")
+	}
+	pending, _, err := s.planMemoAttachments(ctx, user, 0, request.Memo.Attachments)
+	if err != nil {
+		return nil, err
+	}
 	memoUID, err := ValidateAndGenerateUID(request.MemoId)
 	if err != nil {
 		return nil, err
@@ -100,14 +107,10 @@ func (s *APIV1Service) CreateMemo(ctx context.Context, request *v1pb.CreateMemoR
 	attachments := []*store.Attachment{}
 
 	if len(request.Memo.Attachments) > 0 {
-		_, err := s.SetMemoAttachments(ctx, &v1pb.SetMemoAttachmentsRequest{
-			Name:        fmt.Sprintf("%s%s", MemoNamePrefix, memo.UID),
-			Attachments: request.Memo.Attachments,
-		})
-		if err != nil {
-			return nil, errors.Wrap(err, "failed to set memo attachments")
+		if err := s.Store.ReplaceMemoAttachments(ctx, memo.ID, pending, nil); err != nil {
+			_ = s.Store.GetDriver().DeleteMemo(context.WithoutCancel(ctx), &store.DeleteMemo{ID: memo.ID})
+			return nil, status.Errorf(codes.Aborted, "could not bind attachments")
 		}
-
 		a, err := s.Store.ListAttachments(ctx, &store.FindAttachment{
 			MemoID: &memo.ID,
 		})
@@ -399,6 +402,8 @@ func (s *APIV1Service) UpdateMemo(ctx context.Context, request *v1pb.UpdateMemoR
 	update := &store.UpdateMemo{
 		ID: memo.ID,
 	}
+	var add, remove []*store.Attachment
+	updateRelations := false
 	for _, path := range request.UpdateMask.Paths {
 		if path == "content" {
 			contentLengthLimit, err := s.getContentLengthLimit(ctx)
@@ -454,24 +459,22 @@ func (s *APIV1Service) UpdateMemo(ctx context.Context, request *v1pb.UpdateMemoR
 			payload.Location = convertLocationToStore(request.Memo.Location)
 			update.Payload = payload
 		} else if path == "attachments" {
-			_, err := s.SetMemoAttachments(ctx, &v1pb.SetMemoAttachmentsRequest{
-				Name:        request.Memo.Name,
-				Attachments: request.Memo.Attachments,
-			})
+			add, remove, err = s.planMemoAttachments(ctx, user, memo.ID, request.Memo.Attachments)
 			if err != nil {
-				return nil, errors.Wrap(err, "failed to set memo attachments")
+				return nil, err
 			}
 		} else if path == "relations" {
-			_, err := s.SetMemoRelations(ctx, &v1pb.SetMemoRelationsRequest{
-				Name:      request.Memo.Name,
-				Relations: request.Memo.Relations,
-			})
-			if err != nil {
-				return nil, errors.Wrap(err, "failed to set memo relations")
-			}
+			updateRelations = true
 		}
 	}
-
+	if updateRelations {
+		if _, err := s.SetMemoRelations(ctx, &v1pb.SetMemoRelationsRequest{Name: request.Memo.Name, Relations: request.Memo.Relations}); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.Store.ReplaceMemoAttachments(ctx, memo.ID, add, remove); err != nil {
+		return nil, status.Errorf(codes.Aborted, "could not update attachments")
+	}
 	if err = s.Store.UpdateMemo(ctx, update); err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to update memo")
 	}

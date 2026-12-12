@@ -26,14 +26,15 @@ export const useFileUpload = (onFilesSelected: (localFiles: LocalFile[]) => void
     selectingFlagRef.current = false;
     imagesOnlyRef.current = false;
     // Optionally clear input value to allow re-selecting the same file
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    const input = event?.target ?? fileInputRef.current;
+    if (input) input.value = "";
   };
 
   const handleUploadClick = (options?: { imagesOnly?: boolean }) => {
     imagesOnlyRef.current = Boolean(options?.imagesOnly);
     if (fileInputRef.current) {
       if (options?.imagesOnly) {
-        fileInputRef.current.accept = "image/*";
+        fileInputRef.current.accept = "image/*,video/*,.heic,.heif";
       } else {
         fileInputRef.current.accept = "*";
       }

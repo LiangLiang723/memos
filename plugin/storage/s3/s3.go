@@ -3,6 +3,7 @@ package s3
 import (
 	"context"
 	"io"
+	"net/http"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -40,15 +41,23 @@ func NewClient(ctx context.Context, s3Config *storepb.StorageS3Config) (*Client,
 	}, nil
 }
 
-// UploadObject uploads an object to S3.
+// ErrObjectExists means another object already occupies the requested key.
+var ErrObjectExists = errors.New("S3 object already exists")
+
+// UploadObject creates an object conditionally so a collision cannot replace an existing file.
 func (c *Client) UploadObject(ctx context.Context, key string, fileType string, content io.Reader) (string, error) {
 	putInput := s3.PutObjectInput{
 		Bucket:      c.Bucket,
 		Key:         aws.String(key),
 		ContentType: aws.String(fileType),
 		Body:        content,
+		IfNoneMatch: aws.String("*"),
 	}
 	if _, err := c.Client.PutObject(ctx, &putInput); err != nil {
+		var response interface{ HTTPStatusCode() int }
+		if errors.As(err, &response) && (response.HTTPStatusCode() == http.StatusPreconditionFailed || response.HTTPStatusCode() == http.StatusConflict) {
+			return "", ErrObjectExists
+		}
 		return "", err
 	}
 	return key, nil

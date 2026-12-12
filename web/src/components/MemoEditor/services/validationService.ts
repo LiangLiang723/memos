@@ -18,7 +18,7 @@ export const validationService = {
     }
 
     // Cannot save while uploading
-    if (state.ui.isLoading.uploading) {
+    if (state.ui.isLoading.uploading || state.localFiles.length > 0) {
       return { valid: false, reason: "Wait for upload to complete" };
     }
 

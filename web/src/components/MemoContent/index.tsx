@@ -21,6 +21,7 @@ import { Blockquote, Heading, HorizontalRule, Image, InlineCode, Link, List, Lis
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "./Table";
 import { Tag } from "./Tag";
 import { TaskListItem } from "./TaskListItem";
+import { TrustedIframe } from "./TrustedIframe";
 import type { MemoContentProps } from "./types";
 
 const MemoContent = (props: MemoContentProps) => {
@@ -88,6 +89,7 @@ const MemoContent = (props: MemoContentProps) => {
             li: ({ children, ...props }) => <ListItem {...props}>{children}</ListItem>,
             // Inline elements
             a: ({ children, ...props }) => <Link {...props}>{children}</Link>,
+            iframe: TrustedIframe,
             code: ({ children }) => <InlineCode>{children}</InlineCode>,
             img: ({ ...props }) => <Image {...props} />,
             // Code blocks

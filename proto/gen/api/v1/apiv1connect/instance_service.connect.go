@@ -39,6 +39,9 @@ const (
 	// InstanceServiceGetInstanceSettingProcedure is the fully-qualified name of the InstanceService's
 	// GetInstanceSetting RPC.
 	InstanceServiceGetInstanceSettingProcedure = "/memos.api.v1.InstanceService/GetInstanceSetting"
+	// InstanceServiceLookupLocationProcedure is the fully-qualified name of the InstanceService's
+	// LookupLocation RPC.
+	InstanceServiceLookupLocationProcedure = "/memos.api.v1.InstanceService/LookupLocation"
 	// InstanceServiceUpdateInstanceSettingProcedure is the fully-qualified name of the
 	// InstanceService's UpdateInstanceSetting RPC.
 	InstanceServiceUpdateInstanceSettingProcedure = "/memos.api.v1.InstanceService/UpdateInstanceSetting"
@@ -62,13 +65,15 @@ type InstanceServiceClient interface {
 	GetInstanceProfile(context.Context, *connect.Request[v1.GetInstanceProfileRequest]) (*connect.Response[v1.InstanceProfile], error)
 	// Gets an instance setting.
 	GetInstanceSetting(context.Context, *connect.Request[v1.GetInstanceSettingRequest]) (*connect.Response[v1.InstanceSetting], error)
+	// Look up nearby places using the configured AMap web service.
+	LookupLocation(context.Context, *connect.Request[v1.LookupLocationRequest]) (*connect.Response[v1.LookupLocationResponse], error)
 	// Updates an instance setting.
 	UpdateInstanceSetting(context.Context, *connect.Request[v1.UpdateInstanceSettingRequest]) (*connect.Response[v1.InstanceSetting], error)
 	// Migrates database-backed image attachments to the local file system.
 	MigrateDatabaseAttachmentsToLocal(context.Context, *connect.Request[v1.MigrateDatabaseAttachmentsToLocalRequest]) (*connect.Response[v1.MigrateDatabaseAttachmentsToLocalResponse], error)
 	// Migrates local file system image attachments back to the database.
 	MigrateLocalAttachmentsToDatabase(context.Context, *connect.Request[v1.MigrateLocalAttachmentsToDatabaseRequest]) (*connect.Response[v1.MigrateLocalAttachmentsToDatabaseResponse], error)
-	// Reorganizes local image attachments using the current local filepath template.
+	// Reorganizes all local attachments using the current local filepath template.
 	MigrateLocalAttachmentsToTemplate(context.Context, *connect.Request[v1.MigrateLocalAttachmentsToTemplateRequest]) (*connect.Response[v1.MigrateLocalAttachmentsToTemplateResponse], error)
 	// Vacuums the SQLite database to reclaim unused space after attachment migration.
 	VacuumDatabase(context.Context, *connect.Request[v1.VacuumDatabaseRequest]) (*connect.Response[v1.VacuumDatabaseResponse], error)
@@ -95,6 +100,12 @@ func NewInstanceServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+InstanceServiceGetInstanceSettingProcedure,
 			connect.WithSchema(instanceServiceMethods.ByName("GetInstanceSetting")),
+			connect.WithClientOptions(opts...),
+		),
+		lookupLocation: connect.NewClient[v1.LookupLocationRequest, v1.LookupLocationResponse](
+			httpClient,
+			baseURL+InstanceServiceLookupLocationProcedure,
+			connect.WithSchema(instanceServiceMethods.ByName("LookupLocation")),
 			connect.WithClientOptions(opts...),
 		),
 		updateInstanceSetting: connect.NewClient[v1.UpdateInstanceSettingRequest, v1.InstanceSetting](
@@ -134,6 +145,7 @@ func NewInstanceServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 type instanceServiceClient struct {
 	getInstanceProfile                *connect.Client[v1.GetInstanceProfileRequest, v1.InstanceProfile]
 	getInstanceSetting                *connect.Client[v1.GetInstanceSettingRequest, v1.InstanceSetting]
+	lookupLocation                    *connect.Client[v1.LookupLocationRequest, v1.LookupLocationResponse]
 	updateInstanceSetting             *connect.Client[v1.UpdateInstanceSettingRequest, v1.InstanceSetting]
 	migrateDatabaseAttachmentsToLocal *connect.Client[v1.MigrateDatabaseAttachmentsToLocalRequest, v1.MigrateDatabaseAttachmentsToLocalResponse]
 	migrateLocalAttachmentsToDatabase *connect.Client[v1.MigrateLocalAttachmentsToDatabaseRequest, v1.MigrateLocalAttachmentsToDatabaseResponse]
@@ -149,6 +161,11 @@ func (c *instanceServiceClient) GetInstanceProfile(ctx context.Context, req *con
 // GetInstanceSetting calls memos.api.v1.InstanceService.GetInstanceSetting.
 func (c *instanceServiceClient) GetInstanceSetting(ctx context.Context, req *connect.Request[v1.GetInstanceSettingRequest]) (*connect.Response[v1.InstanceSetting], error) {
 	return c.getInstanceSetting.CallUnary(ctx, req)
+}
+
+// LookupLocation calls memos.api.v1.InstanceService.LookupLocation.
+func (c *instanceServiceClient) LookupLocation(ctx context.Context, req *connect.Request[v1.LookupLocationRequest]) (*connect.Response[v1.LookupLocationResponse], error) {
+	return c.lookupLocation.CallUnary(ctx, req)
 }
 
 // UpdateInstanceSetting calls memos.api.v1.InstanceService.UpdateInstanceSetting.
@@ -185,13 +202,15 @@ type InstanceServiceHandler interface {
 	GetInstanceProfile(context.Context, *connect.Request[v1.GetInstanceProfileRequest]) (*connect.Response[v1.InstanceProfile], error)
 	// Gets an instance setting.
 	GetInstanceSetting(context.Context, *connect.Request[v1.GetInstanceSettingRequest]) (*connect.Response[v1.InstanceSetting], error)
+	// Look up nearby places using the configured AMap web service.
+	LookupLocation(context.Context, *connect.Request[v1.LookupLocationRequest]) (*connect.Response[v1.LookupLocationResponse], error)
 	// Updates an instance setting.
 	UpdateInstanceSetting(context.Context, *connect.Request[v1.UpdateInstanceSettingRequest]) (*connect.Response[v1.InstanceSetting], error)
 	// Migrates database-backed image attachments to the local file system.
 	MigrateDatabaseAttachmentsToLocal(context.Context, *connect.Request[v1.MigrateDatabaseAttachmentsToLocalRequest]) (*connect.Response[v1.MigrateDatabaseAttachmentsToLocalResponse], error)
 	// Migrates local file system image attachments back to the database.
 	MigrateLocalAttachmentsToDatabase(context.Context, *connect.Request[v1.MigrateLocalAttachmentsToDatabaseRequest]) (*connect.Response[v1.MigrateLocalAttachmentsToDatabaseResponse], error)
-	// Reorganizes local image attachments using the current local filepath template.
+	// Reorganizes all local attachments using the current local filepath template.
 	MigrateLocalAttachmentsToTemplate(context.Context, *connect.Request[v1.MigrateLocalAttachmentsToTemplateRequest]) (*connect.Response[v1.MigrateLocalAttachmentsToTemplateResponse], error)
 	// Vacuums the SQLite database to reclaim unused space after attachment migration.
 	VacuumDatabase(context.Context, *connect.Request[v1.VacuumDatabaseRequest]) (*connect.Response[v1.VacuumDatabaseResponse], error)
@@ -214,6 +233,12 @@ func NewInstanceServiceHandler(svc InstanceServiceHandler, opts ...connect.Handl
 		InstanceServiceGetInstanceSettingProcedure,
 		svc.GetInstanceSetting,
 		connect.WithSchema(instanceServiceMethods.ByName("GetInstanceSetting")),
+		connect.WithHandlerOptions(opts...),
+	)
+	instanceServiceLookupLocationHandler := connect.NewUnaryHandler(
+		InstanceServiceLookupLocationProcedure,
+		svc.LookupLocation,
+		connect.WithSchema(instanceServiceMethods.ByName("LookupLocation")),
 		connect.WithHandlerOptions(opts...),
 	)
 	instanceServiceUpdateInstanceSettingHandler := connect.NewUnaryHandler(
@@ -252,6 +277,8 @@ func NewInstanceServiceHandler(svc InstanceServiceHandler, opts ...connect.Handl
 			instanceServiceGetInstanceProfileHandler.ServeHTTP(w, r)
 		case InstanceServiceGetInstanceSettingProcedure:
 			instanceServiceGetInstanceSettingHandler.ServeHTTP(w, r)
+		case InstanceServiceLookupLocationProcedure:
+			instanceServiceLookupLocationHandler.ServeHTTP(w, r)
 		case InstanceServiceUpdateInstanceSettingProcedure:
 			instanceServiceUpdateInstanceSettingHandler.ServeHTTP(w, r)
 		case InstanceServiceMigrateDatabaseAttachmentsToLocalProcedure:
@@ -277,6 +304,10 @@ func (UnimplementedInstanceServiceHandler) GetInstanceProfile(context.Context, *
 
 func (UnimplementedInstanceServiceHandler) GetInstanceSetting(context.Context, *connect.Request[v1.GetInstanceSettingRequest]) (*connect.Response[v1.InstanceSetting], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.v1.InstanceService.GetInstanceSetting is not implemented"))
+}
+
+func (UnimplementedInstanceServiceHandler) LookupLocation(context.Context, *connect.Request[v1.LookupLocationRequest]) (*connect.Response[v1.LookupLocationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.v1.InstanceService.LookupLocation is not implemented"))
 }
 
 func (UnimplementedInstanceServiceHandler) UpdateInstanceSetting(context.Context, *connect.Request[v1.UpdateInstanceSettingRequest]) (*connect.Response[v1.InstanceSetting], error) {

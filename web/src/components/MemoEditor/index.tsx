@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useEffect, useState } from "react";
+import { useRef } from "react";
 import { toast } from "react-hot-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import useCurrentUser from "@/hooks/useCurrentUser";
@@ -7,23 +7,32 @@ import { memoKeys } from "@/hooks/useMemoQueries";
 import { userKeys } from "@/hooks/useUserQueries";
 import { handleError } from "@/lib/error";
 import { cn } from "@/lib/utils";
-import { useTranslate } from "@/utils/i18n";
-import { attachmentToItem } from "./types/attachment";
-import { convertVisibilityFromString } from "@/utils/memo";
 import { MemoRelation_Type } from "@/types/proto/api/v1/memo_service_pb";
+import { useTranslate } from "@/utils/i18n";
+import { convertVisibilityFromString } from "@/utils/memo";
 import { EditorContent, EditorMetadata, EditorToolbar, FocusModeExitButton, FocusModeOverlay, TimestampPopover } from "./components";
+import { UploadQueue } from "./components/UploadQueue";
 import { FOCUS_MODE_STYLES } from "./constants";
 import type { EditorRefActions } from "./Editor";
 import { useAutoSave, useFocusMode, useKeyboard, useMemoInit } from "./hooks";
-import { cacheService, errorService, memoService, uploadService, validationService } from "./services";
+import { cacheService, errorService, memoService, validationService } from "./services";
 import { EditorProvider, useEditorContext } from "./state";
+import { initialState } from "./state/types";
 import type { MemoEditorProps } from "./types";
 
-const MemoEditor = (props: MemoEditorProps) => (
-  <EditorProvider>
-    <MemoEditorImpl {...props} />
-  </EditorProvider>
-);
+const MemoEditor = (props: MemoEditorProps) => {
+  const user = useCurrentUser();
+  return (
+    <EditorProvider
+      key={cacheService.key(user?.name ?? "", props.cacheKey ?? props.memo?.name ?? props.parentMemoName)}
+      initialEditorState={
+        props.initialDate ? { ...initialState, timestamps: { createTime: props.initialDate, updateTime: props.initialDate } } : undefined
+      }
+    >
+      <MemoEditorImpl {...props} />
+    </EditorProvider>
+  );
+};
 
 const MemoEditorImpl: React.FC<MemoEditorProps> = ({
   className,
@@ -47,10 +56,10 @@ const MemoEditorImpl: React.FC<MemoEditorProps> = ({
   // Get default visibility from user settings
   const defaultVisibility = userGeneralSetting?.memoVisibility ? convertVisibilityFromString(userGeneralSetting.memoVisibility) : undefined;
 
-  useMemoInit({ editorRef, memo, cacheKey, username: currentUser?.name ?? "", autoFocus, defaultVisibility });
+  const { isInitialized } = useMemoInit({ editorRef, memo, cacheKey, username: currentUser?.name ?? "", autoFocus, defaultVisibility });
 
   // Auto-save content to localStorage
-  useAutoSave(state.content, currentUser?.name ?? "", cacheKey);
+  useAutoSave(state.content, currentUser?.name ?? "", cacheKey, isInitialized, memo?.content);
 
   // Focus mode management with body scroll lock
   useFocusMode(state.ui.isFocusMode);
@@ -58,75 +67,6 @@ const MemoEditorImpl: React.FC<MemoEditorProps> = ({
   const handleToggleFocusMode = () => {
     dispatch(actions.toggleFocusMode());
   };
-
-  const [uploadStatus, setUploadStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
-  const uploadingRef = useRef(new Set<string>());
-  const uploadSessionRef = useRef(0);
-
-  useEffect(() => {
-    // 获取没在上传队列里也还没传成功的文件
-    const unuploadedFiles = state.localFiles.filter((f) => !uploadingRef.current.has(f.previewUrl));
-    if (unuploadedFiles.length === 0) return;
-
-    // 将这些新文件标记为正在上传
-    unuploadedFiles.forEach((f) => uploadingRef.current.add(f.previewUrl));
-    
-    dispatch(actions.setLoading("uploading", true));
-    dispatch(actions.setUploadProgress(0));
-    setUploadStatus("uploading");
-    
-    const session = ++uploadSessionRef.current;
-
-    (async () => {
-      try {
-        const attachments = await uploadService.uploadFiles(unuploadedFiles, (progress) => {
-          dispatch(actions.setUploadProgress(progress));
-        });
-
-        // 预加载图片以防止从本地 Blob URL 切换到远程 URL 时闪烁
-        await Promise.all(
-          attachments
-            .filter((a) => a.type.startsWith("image/"))
-            .map((a) => {
-              return new Promise<void>((resolve) => {
-                const img = new Image();
-                img.onload = () => resolve();
-                img.onerror = () => resolve();
-                img.src = attachmentToItem(a).thumbnailUrl;
-              });
-            })
-        );
-
-        // 使用专门的 action 一张张增加远程附件，不粗暴覆盖 metadata
-        attachments.forEach((attachment, idx) => {
-          const originalFile = unuploadedFiles[idx];
-          dispatch(actions.addAttachment(attachment));
-          
-          // 精准移除对应上传完的那个本地文件（保留可能在你传图期间新增加的其他图片）
-          dispatch(actions.removeLocalFile(originalFile.previewUrl));
-          uploadingRef.current.delete(originalFile.previewUrl);
-        });
-
-        setUploadStatus("success");
-      } catch (error) {
-        setUploadStatus("error");
-        // 如果出错，撤销正在上传的标记，允许用户下次重试
-        unuploadedFiles.forEach((f) => uploadingRef.current.delete(f.previewUrl));
-        handleError(error, toast.error, {
-          context: "Failed to upload files",
-          fallbackMessage: errorService.getErrorMessage(error),
-        });
-      } finally {
-        dispatch(actions.setLoading("uploading", false));
-        setTimeout(() => {
-          if (uploadSessionRef.current === session) {
-            setUploadStatus("idle");
-            dispatch(actions.setUploadProgress(0));
-          }
-        }, 1000);
-      }
-    })();
-  }, [state.localFiles, dispatch, actions]);
 
   useKeyboard(editorRef, { onSave: handleSave });
 
@@ -166,9 +106,7 @@ const MemoEditorImpl: React.FC<MemoEditorProps> = ({
       // If this was a comment, also invalidate the comments query for the parent memo
       let activeParentMemoName = parentMemoName;
       if (!activeParentMemoName && memo?.relations?.length) {
-        const commentRelation = memo.relations.find(
-          (r) => r.type === MemoRelation_Type.COMMENT && r.memo?.name === memo.name,
-        );
+        const commentRelation = memo.relations.find((r) => r.type === MemoRelation_Type.COMMENT && r.memo?.name === memo.name);
         if (commentRelation?.relatedMemo?.name) {
           activeParentMemoName = commentRelation.relatedMemo.name;
         }
@@ -228,6 +166,7 @@ const MemoEditorImpl: React.FC<MemoEditorProps> = ({
 
         {/* Metadata and toolbar grouped together at bottom */}
         <div className="w-full flex flex-col gap-2">
+          <UploadQueue owner={currentUser?.name ?? ""} />
           <EditorMetadata memoName={memoName} />
           <EditorToolbar onSave={handleSave} onCancel={onCancel} memoName={memoName} />
         </div>

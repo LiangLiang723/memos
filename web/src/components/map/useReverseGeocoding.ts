@@ -8,7 +8,7 @@ export const useReverseGeocoding = (lat: number | undefined, lng: number | undef
   const mapSetting = getMapSettingWithDefaults(memoRelatedSetting.mapSetting);
 
   return useQuery({
-    queryKey: ["geocoding", mapSetting.provider, mapSetting.amapApiKey, lat, lng],
+    queryKey: ["geocoding", mapSetting.provider, lat, lng],
     queryFn: async () => {
       const coordString = `${lat?.toFixed(6)}, ${lng?.toFixed(6)}`;
       const fallbackLabel = isAmapProvider(mapSetting.provider) ? DEFAULT_AMAP_PLACEHOLDER : coordString;
@@ -19,8 +19,7 @@ export const useReverseGeocoding = (lat: number | undefined, lng: number | undef
           lat,
           lng,
           provider: mapSetting.provider,
-          amapApiKey: mapSetting.amapApiKey,
-          amapSecurityKey: mapSetting.amapSecurityKey,
+
           fallbackLabel,
         });
       } catch (error) {

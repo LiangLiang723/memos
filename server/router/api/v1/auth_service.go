@@ -2,8 +2,9 @@ package v1
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
-	"log/slog"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/usememos/memos/internal/ratelimit"
 	"github.com/usememos/memos/internal/util"
 	"github.com/usememos/memos/plugin/idp"
 	"github.com/usememos/memos/plugin/idp/oauth2"
@@ -62,10 +64,32 @@ func (s *APIV1Service) GetCurrentUser(ctx context.Context, _ *v1pb.GetCurrentUse
 // Authentication: Not required (public endpoint).
 // Returns: User info, access token, and token expiry.
 func (s *APIV1Service) SignIn(ctx context.Context, request *v1pb.SignInRequest) (*v1pb.SignInResponse, error) {
+	peer := requestPeer(ctx)
+	if err := s.charge(ratelimit.ScopeSignInIP, peer); err != nil {
+		return nil, err
+	}
 	var existingUser *store.User
+	// Reserve before password verification, then refund successful sign-ins.
+	defer func() {
+		if existingUser != nil && s.limits != nil {
+			s.limits.Refund(ratelimit.ScopeSignInIP, peer, 1)
+		}
+	}()
 
 	// Authentication Method 1: Password-based authentication
 	if passwordCredentials := request.GetPasswordCredentials(); passwordCredentials != nil {
+		key := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(passwordCredentials.Username)))))
+		if err := s.charge(ratelimit.ScopeSignInAccount, key); err != nil {
+			if s.limits != nil {
+				s.limits.Refund(ratelimit.ScopeSignInIP, peer, 1)
+			}
+			return nil, err
+		}
+		defer func() {
+			if existingUser != nil && s.limits != nil {
+				s.limits.Refund(ratelimit.ScopeSignInAccount, key, 1)
+			}
+		}()
 		user, err := s.Store.GetUser(ctx, &store.FindUser{
 			Username: &passwordCredentials.Username,
 		})
@@ -104,6 +128,9 @@ func (s *APIV1Service) SignIn(ctx context.Context, request *v1pb.SignInRequest) 
 			return nil, status.Errorf(codes.InvalidArgument, "identity provider not found")
 		}
 
+		if err := s.validateSSORedirectURI(ssoCredentials.RedirectUri); err != nil {
+			return nil, err
+		}
 		var userInfo *idp.IdentityProviderUserInfo
 		if identityProvider.Type == storepb.IdentityProvider_OAUTH2 {
 			oauth2IdentityProvider, err := oauth2.NewIdentityProvider(identityProvider.Config.GetOauth2Config())
@@ -201,6 +228,12 @@ func (s *APIV1Service) SignIn(ctx context.Context, request *v1pb.SignInRequest) 
 // 3. Sets refresh token as HttpOnly cookie.
 // 4. Returns access token and its expiry time.
 func (s *APIV1Service) doSignIn(ctx context.Context, user *store.User) (string, time.Time, error) {
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+	current, err := s.Store.GetUser(ctx, &store.FindUser{ID: &user.ID})
+	if err != nil || current == nil || current.PasswordHash != user.PasswordHash || current.RowStatus == store.Archived {
+		return "", time.Time{}, status.Errorf(codes.Unauthenticated, "account changed during sign in")
+	}
 	// Generate refresh token
 	tokenID := util.GenUUID()
 	refreshToken, refreshExpiresAt, err := auth.GenerateRefreshToken(user.ID, tokenID, []byte(s.Secret))
@@ -217,7 +250,7 @@ func (s *APIV1Service) doSignIn(ctx context.Context, user *store.User) (string, 
 		ClientInfo: clientInfo,
 	}
 	if err := s.Store.AddUserRefreshToken(ctx, user.ID, refreshTokenRecord); err != nil {
-		slog.Error("failed to store refresh token", "error", err)
+		return "", time.Time{}, status.Errorf(codes.Internal, "failed to store refresh token")
 	}
 
 	// Set refresh token cookie
@@ -232,6 +265,7 @@ func (s *APIV1Service) doSignIn(ctx context.Context, user *store.User) (string, 
 		user.Username,
 		string(user.Role),
 		string(user.RowStatus),
+		user.PasswordHash,
 		[]byte(s.Secret),
 	)
 	if err != nil {
@@ -247,6 +281,8 @@ func (s *APIV1Service) doSignIn(ctx context.Context, user *store.User) (string, 
 // Authentication: Required (access token).
 // Returns: Empty response on success.
 func (s *APIV1Service) SignOut(ctx context.Context, _ *v1pb.SignOutRequest) (*emptypb.Empty, error) {
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
 	// Get user from access token claims
 	claims := auth.GetUserClaims(ctx)
 	if claims != nil {
@@ -290,6 +326,8 @@ func (s *APIV1Service) SignOut(ctx context.Context, _ *v1pb.SignOutRequest) (*em
 // Authentication: Requires valid refresh token in cookie (public endpoint)
 // Returns: New access token and expiry timestamp.
 func (s *APIV1Service) RefreshToken(ctx context.Context, _ *v1pb.RefreshTokenRequest) (*v1pb.RefreshTokenResponse, error) {
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
 	// Extract refresh token from cookie
 	refreshToken := ""
 	if md, ok := metadata.FromIncomingContext(ctx); ok {
@@ -317,7 +355,7 @@ func (s *APIV1Service) RefreshToken(ctx context.Context, _ *v1pb.RefreshTokenReq
 		return nil, status.Errorf(codes.Internal, "failed to generate refresh token: %v", err)
 	}
 
-	// Store new refresh token (add before remove to handle race conditions)
+	// Rotate the current refresh session in one write.
 	clientInfo := s.extractClientInfo(ctx)
 	newRefreshTokenRecord := &storepb.RefreshTokensUserSetting_RefreshToken{
 		TokenId:    newTokenID,
@@ -325,14 +363,8 @@ func (s *APIV1Service) RefreshToken(ctx context.Context, _ *v1pb.RefreshTokenReq
 		CreatedAt:  timestamppb.Now(),
 		ClientInfo: clientInfo,
 	}
-	if err := s.Store.AddUserRefreshToken(ctx, user.ID, newRefreshTokenRecord); err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to store refresh token: %v", err)
-	}
-
-	// Remove old refresh token
-	if err := s.Store.RemoveUserRefreshToken(ctx, user.ID, oldTokenID); err != nil {
-		// Log but don't fail - old token will expire naturally
-		slog.Warn("failed to remove old refresh token", "error", err, "userID", user.ID, "tokenID", oldTokenID)
+	if err := s.Store.RotateUserRefreshToken(ctx, user.ID, oldTokenID, newRefreshTokenRecord); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to rotate refresh token")
 	}
 
 	// Set new refresh token cookie
@@ -348,6 +380,7 @@ func (s *APIV1Service) RefreshToken(ctx context.Context, _ *v1pb.RefreshTokenReq
 		user.Username,
 		string(user.Role),
 		string(user.RowStatus),
+		user.PasswordHash,
 		[]byte(s.Secret),
 	)
 	if err != nil {
@@ -613,4 +646,36 @@ func (*APIV1Service) parseUserAgent(userAgent string, clientInfo *storepb.Refres
 	} else if strings.Contains(userAgent, "opera/") || strings.Contains(userAgent, "opr/") {
 		clientInfo.Browser = "Opera"
 	}
+}
+
+// validateSSORedirectURI restricts configured instances to their own login callback.
+func (s *APIV1Service) validateSSORedirectURI(redirect string) error {
+	if s.Profile == nil || s.Profile.InstanceURL == "" {
+		return nil
+	}
+	base, err := url.Parse(s.Profile.InstanceURL)
+	if err != nil || base.Host == "" || (base.Scheme != "https" && base.Scheme != "http") {
+		return status.Errorf(codes.Internal, "invalid configured instance URL")
+	}
+	target, err := url.Parse(redirect)
+	if err != nil || target.User != nil || target.Scheme != base.Scheme || !strings.EqualFold(target.Host, base.Host) || target.EscapedPath() != "/auth/callback" || target.RawQuery != "" || target.ForceQuery || target.Fragment != "" {
+		return status.Errorf(codes.InvalidArgument, "invalid SSO callback")
+	}
+	return nil
+}
+
+// revokeOtherSessions keeps only the current browser's valid refresh session on a self-service change.
+func (s *APIV1Service) revokeOtherSessions(ctx context.Context, userID int32, keepCurrent bool) error {
+	var keepID string
+	if keepCurrent {
+		md, _ := metadata.FromIncomingContext(ctx)
+		if cookies := md.Get("cookie"); len(cookies) > 0 {
+			token := auth.ExtractRefreshTokenFromCookie(cookies[0])
+			owner, id, err := auth.NewAuthenticator(s.Store, s.Secret).AuthenticateByRefreshToken(ctx, token)
+			if err == nil && owner.ID == userID {
+				keepID = id
+			}
+		}
+	}
+	return s.Store.RevokeOtherRefreshTokens(ctx, userID, keepID)
 }

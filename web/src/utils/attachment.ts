@@ -5,11 +5,11 @@ export const getAttachmentUrl = (attachment: Attachment) => {
     return attachment.externalLink;
   }
 
-  return `${window.location.origin}/file/${attachment.name}/${attachment.filename}`;
+  return `${window.location.origin}/file/${attachment.name}/${encodeURIComponent(attachment.filename)}`;
 };
 
 export const getAttachmentThumbnailUrl = (attachment: Attachment) => {
-  return `${window.location.origin}/file/${attachment.name}/${attachment.filename}?thumbnail=true`;
+  return `${window.location.origin}/file/${attachment.name}/${encodeURIComponent(attachment.filename)}?thumbnail=true`;
 };
 
 // Animated images should use the original source URL to keep animation frames.

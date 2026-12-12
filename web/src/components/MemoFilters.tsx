@@ -104,7 +104,3 @@ const MemoFilters = () => {
 MemoFilters.displayName = "MemoFilters";
 
 export default MemoFilters;
-
-
-
-

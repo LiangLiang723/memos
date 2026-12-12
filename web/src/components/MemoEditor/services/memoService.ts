@@ -7,7 +7,6 @@ import { AttachmentSchema } from "@/types/proto/api/v1/attachment_service_pb";
 import type { Memo } from "@/types/proto/api/v1/memo_service_pb";
 import { MemoSchema } from "@/types/proto/api/v1/memo_service_pb";
 import type { EditorState } from "../state";
-import { uploadService } from "./uploadService";
 
 /**
  * Converts attachments to reference format for API requests.
@@ -81,9 +80,8 @@ export const memoService = {
       parentMemoName?: string;
     },
   ): Promise<{ memoName: string; hasChanges: boolean }> {
-    // 1. Upload local files first
-    const newAttachments = await uploadService.uploadFiles(state.localFiles);
-    const allAttachments = [...state.metadata.attachments, ...newAttachments];
+    if (state.localFiles.length > 0) throw new Error("Wait for uploads to finish");
+    const allAttachments = state.metadata.attachments;
 
     // 2. Update existing memo
     if (options.memoName) {
@@ -134,6 +132,7 @@ export const memoService = {
       },
       ui: {
         isFocusMode: false,
+        uploadProgress: 0,
         isLoading: { saving: false, uploading: false, loading: false },
         isDragging: false,
         isComposing: false,

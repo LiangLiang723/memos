@@ -10,6 +10,7 @@ import { userServiceClient } from "@/connect";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import { useDialog } from "@/hooks/useDialog";
 import { useDeleteUser, useListUsers } from "@/hooks/useUserQueries";
+import { handleError } from "@/lib/error";
 import { State } from "@/types/proto/api/v1/common_pb";
 import { User, User_Role } from "@/types/proto/api/v1/user_service_pb";
 import { useTranslate } from "@/utils/i18n";
@@ -87,9 +88,13 @@ const MemberSection = () => {
   const confirmDeleteUser = async () => {
     if (!deleteTarget) return;
     const { username, name } = deleteTarget;
-    deleteUserMutation.mutate(name);
-    setDeleteTarget(undefined);
-    toast.success(t("setting.member-section.delete-success", { username }));
+    try {
+      await deleteUserMutation.mutateAsync(name);
+      setDeleteTarget(undefined);
+      toast.success(t("setting.member-section.delete-success", { username }));
+    } catch (error) {
+      handleError(error, toast.error, { context: "Delete member" });
+    }
   };
 
   return (

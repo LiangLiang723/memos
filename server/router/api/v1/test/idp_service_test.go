@@ -5,9 +5,12 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	v1pb "github.com/usememos/memos/proto/gen/api/v1"
+	"github.com/usememos/memos/store"
 )
 
 func TestCreateIdentityProvider(t *testing.T) {
@@ -244,7 +247,7 @@ func TestGetIdentityProvider(t *testing.T) {
 		require.Equal(t, "test-client", resp.Config.GetOauth2Config().ClientId)
 		require.Equal(t, "", resp.Config.GetOauth2Config().ClientSecret)
 
-		// Test as host user, should contain client secret
+		// The secret is write-only for administrators too
 		respHostUser, err := ts.Service.GetIdentityProvider(userCtx, getReq)
 		require.NoError(t, err)
 		require.NotNil(t, respHostUser)
@@ -253,7 +256,7 @@ func TestGetIdentityProvider(t *testing.T) {
 		require.Equal(t, v1pb.IdentityProvider_OAUTH2, respHostUser.Type)
 		require.NotNil(t, respHostUser.Config.GetOauth2Config())
 		require.Equal(t, "test-client", respHostUser.Config.GetOauth2Config().ClientId)
-		require.Equal(t, "test-secret", respHostUser.Config.GetOauth2Config().ClientSecret)
+		require.Empty(t, respHostUser.Config.GetOauth2Config().ClientSecret)
 	})
 
 	t.Run("GetIdentityProvider not found", func(t *testing.T) {
@@ -359,6 +362,18 @@ func TestUpdateIdentityProvider(t *testing.T) {
 		require.Equal(t, "Updated Provider", updated.Title)
 		require.Equal(t, "test@example.com", updated.IdentifierFilter)
 		require.Equal(t, "updated-client", updated.Config.GetOauth2Config().ClientId)
+		require.Empty(t, updated.Config.GetOauth2Config().ClientSecret)
+
+		updateReq.IdentityProvider = updated
+		_, err = ts.Service.UpdateIdentityProvider(userCtx, updateReq)
+		require.NoError(t, err)
+		stored, err := ts.Store.ListIdentityProviders(ctx, &store.FindIdentityProvider{})
+		require.NoError(t, err)
+		require.Len(t, stored, 1)
+		require.Equal(t, "updated-secret", stored[0].Config.GetOauth2Config().ClientSecret)
+		updated.Config.GetOauth2Config().TokenUrl = "https://different.example/token"
+		_, err = ts.Service.UpdateIdentityProvider(userCtx, updateReq)
+		require.Equal(t, codes.InvalidArgument, status.Code(err))
 	})
 
 	t.Run("UpdateIdentityProvider missing update mask", func(t *testing.T) {

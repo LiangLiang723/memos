@@ -12,6 +12,9 @@ import (
 // Covers loopback, RFC-1918 private, link-local (including cloud IMDS at 169.254.169.254),
 // and their IPv6 equivalents.
 var reservedCIDRs = []string{
+	"0.0.0.0/8",
+	"100.64.0.0/10",
+	"::/128",
 	"127.0.0.0/8",    // IPv4 loopback
 	"10.0.0.0/8",     // RFC-1918 class A
 	"172.16.0.0/12",  // RFC-1918 class B

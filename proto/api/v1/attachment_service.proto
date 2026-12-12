@@ -21,6 +21,13 @@ service AttachmentService {
     };
     option (google.api.method_signature) = "attachment";
   }
+  // UploadAttachment opens or resumes a bounded, temporary upload.
+  rpc UploadAttachment(UploadAttachmentRequest) returns (UploadAttachmentResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/attachments:upload"
+      body: "*"
+    };
+  }
   // ListAttachments lists all attachments.
   rpc ListAttachments(ListAttachmentsRequest) returns (ListAttachmentsResponse) {
     option (google.api.http) = {get: "/api/v1/attachments"};
@@ -147,4 +154,57 @@ message DeleteAttachmentRequest {
     (google.api.field_behavior) = REQUIRED,
     (google.api.resource_reference) = {type: "memos.api.v1/Attachment"}
   ];
+}
+
+message UploadAttachmentRequest {
+  // Starts a new upload or continues an existing one. Exactly one must be set.
+  oneof upload {
+    // Starts a new upload. The same call may also carry data and finish_write.
+    UploadAttachmentSpec spec = 1;
+
+    // Continues the upload identified by a previous response.
+    string upload_id = 2;
+  }
+
+  // Required. Zero-based byte offset at which data is written. Must equal the committed size, except when retrying
+  // the most recently accepted chunk with identical bytes and offset, which is accepted without writing again.
+  int64 write_offset = 3 [(google.api.field_behavior) = REQUIRED];
+
+  // Optional. File bytes, at most max_chunk_size long. With no data and finish_write false, the call reports
+  // progress without writing, and write_offset is ignored.
+  bytes data = 4 [(google.api.field_behavior) = OPTIONAL];
+
+  // Optional. Cancel an unfinished upload and remove its temporary file.
+  bool cancel = 6 [(google.api.field_behavior) = OPTIONAL];
+
+  // Optional. Finalize the upload after writing data. The committed size must then equal total_size. Any later call
+  // for the same upload_id returns the created attachment.
+  bool finish_write = 5 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response message for AttachmentService.UploadAttachment.
+message UploadAttachmentResponse {
+  // Opaque ID for subsequent calls. This is not a resource name.
+  string upload_id = 1;
+
+  // Number of file bytes committed so far.
+  int64 committed_size = 2;
+
+  // Maximum number of data bytes accepted in one call.
+  int32 max_chunk_size = 3;
+
+  // The created attachment. Set once the upload has been finalized.
+  Attachment attachment = 4;
+}
+
+// UploadAttachmentSpec describes the attachment that a new upload creates.
+message UploadAttachmentSpec {
+  // Required. Metadata for the attachment to create. content must be empty; file bytes are sent in data.
+  Attachment attachment = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // Optional. The ID to use for the attachment. If empty, a unique ID is generated.
+  string attachment_id = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Optional. Total size of the file in bytes before media processing. Zero represents an empty file.
+  int64 total_size = 3 [(google.api.field_behavior) = OPTIONAL];
 }

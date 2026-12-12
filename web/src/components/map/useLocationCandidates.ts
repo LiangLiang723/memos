@@ -8,15 +8,14 @@ export const useLocationCandidates = (lat: number | undefined, lng: number | und
   const mapSetting = getMapSettingWithDefaults(memoRelatedSetting.mapSetting);
 
   return useQuery({
-    queryKey: ["location-candidates", mapSetting.provider, mapSetting.amapApiKey, lat, lng],
+    queryKey: ["location-candidates", mapSetting.provider, lat, lng],
     queryFn: async () => {
       if (lat === undefined || lng === undefined) return [];
       return resolveLocationCandidates({
         lat,
         lng,
         provider: mapSetting.provider,
-        amapApiKey: mapSetting.amapApiKey,
-        amapSecurityKey: mapSetting.amapSecurityKey,
+
         fallbackLabel: "",
       });
     },

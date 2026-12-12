@@ -75,11 +75,7 @@ const MemoView: React.FC<MemoViewProps> = (props: MemoViewProps) => {
   }
 
   const article = (
-    <article
-      className={cn(MEMO_CARD_BASE_CLASSES, "mb-2", className)}
-      ref={cardRef}
-      tabIndex={readonly ? -1 : 0}
-    >
+    <article className={cn(MEMO_CARD_BASE_CLASSES, "mb-2", className)} ref={cardRef} tabIndex={readonly ? -1 : 0}>
       <MemoHeader
         showCreator={showCreator}
         showVisibility={showVisibility}
@@ -107,11 +103,7 @@ const MemoView: React.FC<MemoViewProps> = (props: MemoViewProps) => {
     </article>
   );
 
-  return (
-    <MemoViewContext.Provider value={contextValue}>
-      {article}
-    </MemoViewContext.Provider>
-  );
+  return <MemoViewContext.Provider value={contextValue}>{article}</MemoViewContext.Provider>;
 };
 
 export default memo(MemoView);

@@ -4,14 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/disintegration/imaging"
@@ -30,7 +31,7 @@ import (
 // Constants for file serving configuration.
 const (
 	// ThumbnailCacheFolder is the folder name where thumbnail images are stored.
-	ThumbnailCacheFolder = ".thumbnail_cache"
+	ThumbnailCacheFolder = store.ThumbnailCacheFolder
 
 	// thumbnailMaxSize is the maximum dimension (width or height) for thumbnails.
 	thumbnailMaxSize = 600
@@ -92,6 +93,7 @@ type FileServerService struct {
 	Profile       *profile.Profile
 	Store         *store.Store
 	authenticator *auth.Authenticator
+	exporting     atomic.Bool
 
 	// thumbnailSemaphore limits concurrent thumbnail generation.
 	thumbnailSemaphore *semaphore.Weighted
@@ -112,6 +114,7 @@ func (s *FileServerService) RegisterRoutes(echoServer *echo.Echo) {
 	fileGroup := echoServer.Group("/file")
 	fileGroup.GET("/attachments/:uid/:filename", s.serveAttachmentFile)
 	fileGroup.GET("/users/:identifier/avatar", s.serveUserAvatar)
+	fileGroup.GET("/users/:identifier/export", s.serveMemoExport)
 }
 
 // =============================================================================
@@ -140,6 +143,8 @@ func (s *FileServerService) serveAttachmentFile(c *echo.Context) error {
 		return err
 	}
 
+	// Always revalidate permissions, including conditional and range requests.
+	c.Response().Header().Set(echo.HeaderCacheControl, "private, no-cache")
 	contentType := s.sanitizeContentType(attachment.Type)
 
 	// Step 2: For database-stored attachments, try to short-circuit before loading the blob.
@@ -175,6 +180,9 @@ func (s *FileServerService) serveAttachmentFile(c *echo.Context) error {
 	}
 
 	// Stream video/audio to avoid loading entire file into memory.
+	if attachment == nil {
+		return echo.NewHTTPError(http.StatusNotFound, "attachment not found")
+	}
 	if isMediaType(attachment.Type) {
 		return s.serveMediaStream(c, attachment, contentType)
 	}
@@ -221,15 +229,19 @@ func (s *FileServerService) serveUserAvatar(c *echo.Context) error {
 // serveMediaStream serves video/audio files using streaming to avoid memory exhaustion.
 func (s *FileServerService) serveMediaStream(c *echo.Context, attachment *store.Attachment, contentType string) error {
 	setSecurityHeaders(c)
-	setMediaHeaders(c, contentType, attachment.Type)
-
 	switch attachment.StorageType {
 	case storepb.AttachmentStorageType_LOCAL:
 		filePath, err := s.resolveLocalPath(attachment.Reference)
 		if err != nil {
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to resolve file path").Wrap(err)
 		}
-		http.ServeFile(c.Response(), c.Request(), filePath)
+		file, err := os.Open(filePath)
+		if err != nil {
+			return attachmentReadError(err)
+		}
+		defer file.Close()
+		setMediaHeaders(c, contentType, attachment.Type)
+		http.ServeContent(c.Response(), c.Request(), attachment.Filename, time.Unix(attachment.UpdatedTs, 0), file)
 		return nil
 
 	case storepb.AttachmentStorageType_S3:
@@ -241,6 +253,7 @@ func (s *FileServerService) serveMediaStream(c *echo.Context, attachment *store.
 
 	default:
 		// Database storage fallback.
+		setMediaHeaders(c, contentType, attachment.Type)
 		modTime := time.Unix(attachment.UpdatedTs, 0)
 		http.ServeContent(c.Response(), c.Request(), attachment.Filename, modTime, bytes.NewReader(attachment.Blob))
 		return nil
@@ -253,7 +266,7 @@ func (s *FileServerService) serveMediaStream(c *echo.Context, attachment *store.
 func (s *FileServerService) serveStaticFile(c *echo.Context, attachment *store.Attachment, contentType string, wantThumbnail bool) error {
 	blob, err := s.getAttachmentBlob(attachment)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get attachment blob").Wrap(err)
+		return attachmentReadError(err)
 	}
 
 	// Generate thumbnail for supported image types.
@@ -270,7 +283,7 @@ func (s *FileServerService) serveStaticFile(c *echo.Context, attachment *store.A
 
 	// Force download for non-media files to prevent XSS execution.
 	if !strings.HasPrefix(contentType, "image/") && contentType != "application/pdf" {
-		c.Response().Header().Set(echo.HeaderContentDisposition, fmt.Sprintf("attachment; filename=%q", attachment.Filename))
+		c.Response().Header().Set(echo.HeaderContentDisposition, mime.FormatMediaType("attachment", map[string]string{"filename": attachment.Filename}))
 	}
 
 	// http.ServeContent provides range requests, ETags (via modtime+size),
@@ -300,7 +313,7 @@ func (s *FileServerService) getAttachmentBlob(attachment *store.Attachment) ([]b
 }
 
 // getAttachmentReader returns a reader for streaming attachment content.
-func (s *FileServerService) getAttachmentReader(attachment *store.Attachment) (io.ReadCloser, error) {
+func (s *FileServerService) getAttachmentReader(ctx context.Context, attachment *store.Attachment) (io.ReadCloser, error) {
 	switch attachment.StorageType {
 	case storepb.AttachmentStorageType_LOCAL:
 		filePath, err := s.resolveLocalPath(attachment.Reference)
@@ -321,7 +334,7 @@ func (s *FileServerService) getAttachmentReader(attachment *store.Attachment) (i
 		if err != nil {
 			return nil, err
 		}
-		reader, err := s3Client.GetObjectStream(context.Background(), s3Object.Key)
+		reader, err := s3Client.GetObjectStream(ctx, s3Object.Key)
 		if err != nil {
 			return nil, errors.Wrap(err, "failed to stream from S3")
 		}
@@ -443,7 +456,7 @@ func (s *FileServerService) getOrGenerateThumbnail(ctx context.Context, attachme
 		return blob, nil
 	}
 
-	return s.generateThumbnail(attachment, thumbnailPath)
+	return s.generateThumbnail(ctx, attachment, thumbnailPath)
 }
 
 // getThumbnailPath returns the file path for a cached thumbnail.
@@ -452,8 +465,7 @@ func (s *FileServerService) getThumbnailPath(attachment *store.Attachment) (stri
 	if err := os.MkdirAll(cacheFolder, os.ModePerm); err != nil {
 		return "", errors.Wrap(err, "failed to create thumbnail cache folder")
 	}
-	filename := fmt.Sprintf("%d%s", attachment.ID, filepath.Ext(attachment.Filename))
-	return filepath.Join(cacheFolder, filename), nil
+	return attachment.ThumbnailPath(s.Profile.Data), nil
 }
 
 // readCachedThumbnail reads a thumbnail from the cache directory.
@@ -467,8 +479,8 @@ func (*FileServerService) readCachedThumbnail(path string) ([]byte, error) {
 }
 
 // generateThumbnail creates a new thumbnail and saves it to disk.
-func (s *FileServerService) generateThumbnail(attachment *store.Attachment, thumbnailPath string) ([]byte, error) {
-	reader, err := s.getAttachmentReader(attachment)
+func (s *FileServerService) generateThumbnail(ctx context.Context, attachment *store.Attachment, thumbnailPath string) ([]byte, error) {
+	reader, err := s.getAttachmentReader(ctx, attachment)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get attachment reader")
 	}
@@ -557,7 +569,11 @@ func (s *FileServerService) checkAttachmentPermission(ctx context.Context, c *ec
 func (s *FileServerService) getCurrentUser(ctx context.Context, c *echo.Context) (*store.User, error) {
 	authHeader := c.Request().Header.Get(echo.HeaderAuthorization)
 	cookieHeader := c.Request().Header.Get("Cookie")
-	return s.authenticator.AuthenticateToUser(ctx, authHeader, cookieHeader)
+	user, err := s.authenticator.AuthenticateToUser(ctx, authHeader, cookieHeader)
+	if errors.Is(err, auth.ErrInvalidSession) {
+		return nil, nil
+	}
+	return user, err
 }
 
 // getUserByIdentifier finds a user by either ID or username.
@@ -574,13 +590,13 @@ func (s *FileServerService) getUserByIdentifier(ctx context.Context, identifier 
 
 // sanitizeContentType converts potentially dangerous MIME types to safe alternatives.
 func (*FileServerService) sanitizeContentType(mimeType string) string {
-	contentType := mimeType
+	// Older rows can include parameters or mixed-case MIME types.
+	contentType, _, err := mime.ParseMediaType(mimeType)
+	if err != nil || xssUnsafeTypes[contentType] {
+		return "application/octet-stream"
+	}
 	if strings.HasPrefix(contentType, "text/") {
 		contentType += "; charset=utf-8"
-	}
-	// Normalize for case-insensitive lookup.
-	if xssUnsafeTypes[strings.ToLower(mimeType)] {
-		return "application/octet-stream"
 	}
 	return contentType
 }
@@ -633,10 +649,16 @@ func setSecurityHeaders(c *echo.Context) {
 func setMediaHeaders(c *echo.Context, contentType, originalType string) {
 	h := c.Response().Header()
 	h.Set(echo.HeaderContentType, contentType)
-	h.Set(echo.HeaderCacheControl, cacheMaxAge)
 
 	// Support HDR/wide color gamut for images and videos.
 	if strings.HasPrefix(originalType, "image/") || strings.HasPrefix(originalType, "video/") {
 		h.Set("Color-Gamut", "srgb, p3, rec2020")
 	}
+}
+
+func attachmentReadError(err error) error {
+	if errors.Is(err, os.ErrNotExist) {
+		return echo.NewHTTPError(http.StatusNotFound, "attachment file not found")
+	}
+	return echo.NewHTTPError(http.StatusInternalServerError, "failed to read attachment").Wrap(err)
 }

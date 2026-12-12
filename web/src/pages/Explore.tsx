@@ -1,10 +1,10 @@
-import { useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { PlusIcon } from "lucide-react";
+import { useState } from "react";
 import MemoEditor from "@/components/MemoEditor";
 import MemoView from "@/components/MemoView/MemoView";
 import PagedMemoList from "@/components/PagedMemoList";
-import { Dialog, DialogPortal, DialogOverlay, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogOverlay, DialogPortal, DialogTrigger } from "@/components/ui/dialog";
 import { useMemoFilters, useMemoSorting } from "@/hooks";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import { State } from "@/types/proto/api/v1/common_pb";
@@ -70,7 +70,12 @@ const Explore = () => {
               }}
             >
               <div className="w-full max-w-2xl mx-4 outline-none">
-                <MemoEditor placeholder={t("editor.any-thoughts")} cacheKey="explore-memo-editor" autoFocus onConfirm={() => setEditorOpen(false)} />
+                <MemoEditor
+                  placeholder={t("editor.any-thoughts")}
+                  cacheKey="explore-memo-editor"
+                  autoFocus
+                  onConfirm={() => setEditorOpen(false)}
+                />
               </div>
             </DialogPrimitive.Content>
           </DialogPortal>

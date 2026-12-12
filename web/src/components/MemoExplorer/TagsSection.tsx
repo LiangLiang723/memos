@@ -98,4 +98,3 @@ const TagsSection = (props: Props) => {
 };
 
 export default TagsSection;
-

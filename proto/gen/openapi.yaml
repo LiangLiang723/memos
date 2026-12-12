@@ -72,23 +72,35 @@ paths:
             parameters:
                 - name: pageSize
                   in: query
-                  description: "Optional. The maximum number of attachments to return.\r\n The service may return fewer than this value.\r\n If unspecified, at most 50 attachments will be returned.\r\n The maximum value is 1000; values above 1000 will be coerced to 1000."
+                  description: |-
+                    Optional. The maximum number of attachments to return.
+                     The service may return fewer than this value.
+                     If unspecified, at most 50 attachments will be returned.
+                     The maximum value is 1000; values above 1000 will be coerced to 1000.
                   schema:
                     type: integer
                     format: int32
                 - name: pageToken
                   in: query
-                  description: "Optional. A page token, received from a previous `ListAttachments` call.\r\n Provide this to retrieve the subsequent page."
+                  description: |-
+                    Optional. A page token, received from a previous `ListAttachments` call.
+                     Provide this to retrieve the subsequent page.
                   schema:
                     type: string
                 - name: filter
                   in: query
-                  description: "Optional. Filter to apply to the list results.\r\n Example: \"mime_type==\\\"image/png\\\"\" or \"filename.contains(\\\"test\\\")\"\r\n Supported operators: =, !=, <, <=, >, >=, : (contains), in\r\n Supported fields: filename, mime_type, create_time, memo"
+                  description: |-
+                    Optional. Filter to apply to the list results.
+                     Example: "mime_type==\"image/png\"" or "filename.contains(\"test\")"
+                     Supported operators: =, !=, <, <=, >, >=, : (contains), in
+                     Supported fields: filename, mime_type, create_time, memo
                   schema:
                     type: string
                 - name: orderBy
                   in: query
-                  description: "Optional. The order to sort results by.\r\n Example: \"create_time desc\" or \"filename asc\""
+                  description: |-
+                    Optional. The order to sort results by.
+                     Example: "create_time desc" or "filename asc"
                   schema:
                     type: string
             responses:
@@ -112,7 +124,9 @@ paths:
             parameters:
                 - name: attachmentId
                   in: query
-                  description: "Optional. The attachment ID to use for this attachment.\r\n If empty, a unique ID will be generated."
+                  description: |-
+                    Optional. The attachment ID to use for this attachment.
+                     If empty, a unique ID will be generated.
                   schema:
                     type: string
             requestBody:
@@ -213,6 +227,31 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Attachment'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/v1/attachments:upload:
+        post:
+            tags:
+                - AttachmentService
+            description: UploadAttachment opens or resumes a bounded, temporary upload.
+            operationId: AttachmentService_UploadAttachment
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UploadAttachmentRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UploadAttachmentResponse'
                 default:
                     description: Default error response
                     content:
@@ -511,7 +550,7 @@ paths:
         post:
             tags:
                 - InstanceService
-            description: Reorganizes local image attachments using the current local filepath template.
+            description: Reorganizes all local attachments using the current local filepath template.
             operationId: InstanceService_MigrateLocalAttachmentsToTemplate
             requestBody:
                 content:
@@ -614,6 +653,31 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/InstanceSetting'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/v1/instance:lookupLocation:
+        post:
+            tags:
+                - InstanceService
+            description: Look up nearby places using the configured AMap web service.
+            operationId: InstanceService_LookupLocation
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LookupLocationRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LookupLocationResponse'
                 default:
                     description: Default error response
                     content:
@@ -2007,7 +2071,9 @@ components:
             properties:
                 name:
                     type: string
-                    description: "The name of the attachment.\r\n Format: attachments/{attachment}"
+                    description: |-
+                        The name of the attachment.
+                         Format: attachments/{attachment}
                 createTime:
                     readOnly: true
                     type: string
@@ -2033,7 +2099,9 @@ components:
                     description: Output only. The size of the attachment in bytes.
                 memo:
                     type: string
-                    description: "Optional. The related memo. Refer to `Memo.name`.\r\n Format: memos/{memo}"
+                    description: |-
+                        Optional. The related memo. Refer to `Memo.name`.
+                         Format: memos/{memo}
         CreatePersonalAccessTokenRequest:
             required:
                 - parent
@@ -2142,14 +2210,18 @@ components:
                 admin:
                     allOf:
                         - $ref: '#/components/schemas/User'
-                    description: "The first administrator who set up this instance.\r\n When null, instance requires initial setup (creating the first admin account)."
+                    description: |-
+                        The first administrator who set up this instance.
+                         When null, instance requires initial setup (creating the first admin account).
             description: Instance profile message containing basic instance information.
         InstanceSetting:
             type: object
             properties:
                 name:
                     type: string
-                    description: "The name of the instance setting.\r\n Format: instance/settings/{setting}"
+                    description: |-
+                        The name of the instance setting.
+                         Format: instance/settings/{setting}
                 generalSetting:
                     $ref: '#/components/schemas/InstanceSetting_GeneralSetting'
                 storageSetting:
@@ -2178,7 +2250,10 @@ components:
                     description: custom_profile is the custom profile.
                 weekStartDayOffset:
                     type: integer
-                    description: "week_start_day_offset is the week start day offset from Sunday.\r\n 0: Sunday, 1: Monday, 2: Tuesday, 3: Wednesday, 4: Thursday, 5: Friday, 6: Saturday\r\n Default is Sunday."
+                    description: |-
+                        week_start_day_offset is the week start day offset from Sunday.
+                         0: Sunday, 1: Monday, 2: Tuesday, 3: Wednesday, 4: Thursday, 5: Friday, 6: Saturday
+                         Default is Sunday.
                     format: int32
                 disallowChangeUsername:
                     type: boolean
@@ -2227,7 +2302,9 @@ components:
                     format: enum
                 filepathTemplate:
                     type: string
-                    description: "The template of file path.\r\n e.g. assets/{timestamp}_{filename}"
+                    description: |-
+                        The template of file path.
+                         e.g. assets/{timestamp}_{filename}
                 uploadSizeLimitMb:
                     type: string
                     description: The max upload size in megabytes.
@@ -2265,7 +2342,9 @@ components:
                     description: The list of attachments.
                 nextPageToken:
                     type: string
-                    description: "A token that can be sent as `page_token` to retrieve the next page.\r\n If this field is omitted, there are no subsequent pages."
+                    description: |-
+                        A token that can be sent as `page_token` to retrieve the next page.
+                         If this field is omitted, there are no subsequent pages.
                 totalSize:
                     type: integer
                     description: The total count of attachments (may be approximate).
@@ -2426,6 +2505,47 @@ components:
                     type: number
                     description: The longitude of the location.
                     format: double
+        LookupLocationRequest:
+            type: object
+            properties:
+                latitude:
+                    type: number
+                    format: double
+                longitude:
+                    type: number
+                    format: double
+                radius:
+                    type: integer
+                    format: int32
+                nearby:
+                    type: boolean
+            description: Coordinates use GCJ-02, as expected by the provider.
+        LookupLocationResponse:
+            type: object
+            properties:
+                places:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LookupLocationResponse_Place'
+                formattedAddress:
+                    type: string
+                city:
+                    type: string
+                district:
+                    type: string
+                township:
+                    type: string
+                neighborhood:
+                    type: string
+        LookupLocationResponse_Place:
+            type: object
+            properties:
+                name:
+                    type: string
+                type:
+                    type: string
+                distance:
+                    type: string
         Memo:
             required:
                 - state
@@ -2526,11 +2646,22 @@ components:
                     description: provider is the selected map provider.
                     format: enum
                 amapApiKey:
+                    writeOnly: true
                     type: string
                     description: amap_api_key is the key for AMap web service APIs.
                 amapSecurityKey:
+                    writeOnly: true
                     type: string
                     description: amap_security_key is the optional security key for AMap integrations.
+                hasAmapApiKey:
+                    readOnly: true
+                    type: boolean
+                hasAmapSecurityKey:
+                    readOnly: true
+                    type: boolean
+                clearAmapSecurityKey:
+                    writeOnly: true
+                    type: boolean
             description: MapSetting controls map provider and provider-specific credentials.
         MemoRelation:
             required:
@@ -2648,7 +2779,7 @@ components:
             properties:
                 total:
                     type: integer
-                    description: The number of local image attachments found before migration.
+                    description: The number of local attachments found before migration.
                     format: int32
                 migrated:
                     type: integer
@@ -2868,6 +2999,7 @@ components:
                 accessKeyId:
                     type: string
                 accessKeySecret:
+                    writeOnly: true
                     type: string
                 endpoint:
                     type: string
@@ -2877,7 +3009,77 @@ components:
                     type: string
                 usePathStyle:
                     type: boolean
-            description: "S3 configuration for cloud storage backend.\r\n Reference: https://developers.cloudflare.com/r2/examples/aws/aws-sdk-go/"
+                hasAccessKeySecret:
+                    readOnly: true
+                    type: boolean
+            description: |-
+                S3 configuration for cloud storage backend.
+                 Reference: https://developers.cloudflare.com/r2/examples/aws/aws-sdk-go/
+        UploadAttachmentRequest:
+            required:
+                - writeOffset
+            type: object
+            properties:
+                spec:
+                    allOf:
+                        - $ref: '#/components/schemas/UploadAttachmentSpec'
+                    description: Starts a new upload. The same call may also carry data and finish_write.
+                uploadId:
+                    type: string
+                    description: Continues the upload identified by a previous response.
+                writeOffset:
+                    type: string
+                    description: |-
+                        Required. Zero-based byte offset at which data is written. Must equal the committed size, except when retrying
+                         the most recently accepted chunk with identical bytes and offset, which is accepted without writing again.
+                data:
+                    type: string
+                    description: |-
+                        Optional. File bytes, at most max_chunk_size long. With no data and finish_write false, the call reports
+                         progress without writing, and write_offset is ignored.
+                    format: bytes
+                cancel:
+                    type: boolean
+                    description: Optional. Cancel an unfinished upload and remove its temporary file.
+                finishWrite:
+                    type: boolean
+                    description: |-
+                        Optional. Finalize the upload after writing data. The committed size must then equal total_size. Any later call
+                         for the same upload_id returns the created attachment.
+        UploadAttachmentResponse:
+            type: object
+            properties:
+                uploadId:
+                    type: string
+                    description: Opaque ID for subsequent calls. This is not a resource name.
+                committedSize:
+                    type: string
+                    description: Number of file bytes committed so far.
+                maxChunkSize:
+                    type: integer
+                    description: Maximum number of data bytes accepted in one call.
+                    format: int32
+                attachment:
+                    allOf:
+                        - $ref: '#/components/schemas/Attachment'
+                    description: The created attachment. Set once the upload has been finalized.
+            description: Response message for AttachmentService.UploadAttachment.
+        UploadAttachmentSpec:
+            required:
+                - attachment
+            type: object
+            properties:
+                attachment:
+                    allOf:
+                        - $ref: '#/components/schemas/Attachment'
+                    description: Required. Metadata for the attachment to create. content must be empty; file bytes are sent in data.
+                attachmentId:
+                    type: string
+                    description: Optional. The ID to use for the attachment. If empty, a unique ID is generated.
+                totalSize:
+                    type: string
+                    description: Optional. Total size of the file in bytes before media processing. Zero represents an empty file.
+            description: UploadAttachmentSpec describes the attachment that a new upload creates.
         UpsertMemoReactionRequest:
             required:
                 - name

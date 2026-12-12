@@ -429,7 +429,9 @@ function CreateIdentityProviderDialog({ open, onOpenChange, identityProvider, on
               </p>
               <Input
                 className="mb-2 w-full"
-                placeholder={t("setting.sso-section.client-secret")}
+                type="password"
+                autoComplete="new-password"
+                placeholder={isCreating ? t("setting.sso-section.client-secret") : t("setting.secret-retained")}
                 value={oauth2Config.clientSecret}
                 onChange={(e) => setPartialOAuth2Config({ clientSecret: e.target.value })}
               />

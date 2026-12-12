@@ -28,8 +28,6 @@ const syncMemoRelatedConfig = (setting: InstanceSetting_MemoRelatedSetting) => {
       disallowPublicVisibility: setting.disallowPublicVisibility,
       mapSetting: {
         provider: setting.mapSetting?.provider ?? 0,
-        amapApiKey: setting.mapSetting?.amapApiKey ?? "",
-        amapSecurityKey: setting.mapSetting?.amapSecurityKey ?? "",
       },
     },
   });
@@ -138,8 +136,9 @@ export function InstanceProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const updateSetting = useCallback(async (setting: InstanceSetting) => {
-    await instanceServiceClient.updateInstanceSetting({ setting });
+  const updateSetting = useCallback(async (input: InstanceSetting) => {
+    // Cache only the server response. The request may contain write-only credentials.
+    const setting = await instanceServiceClient.updateInstanceSetting({ setting: input });
 
     if (setting.value.case === "memoRelatedSetting") {
       syncMemoRelatedConfig(setting.value.value);

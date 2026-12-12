@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useUpdateUser } from "@/hooks/useUserQueries";
+import { refreshAccessToken, userServiceClient } from "@/connect";
+import useCurrentUser from "@/hooks/useCurrentUser";
 import { handleError } from "@/lib/error";
 import { User } from "@/types/proto/api/v1/user_service_pb";
+import { redirectOnAuthFailure } from "@/utils/auth-redirect";
 import { useTranslate } from "@/utils/i18n";
 
 interface Props {
@@ -18,9 +20,17 @@ interface Props {
 
 function ChangeMemberPasswordDialog({ open, onOpenChange, user, onSuccess }: Props) {
   const t = useTranslate();
-  const { mutateAsync: updateUser } = useUpdateUser();
+  const currentUser = useCurrentUser();
+  const [saving, setSaving] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [newPasswordAgain, setNewPasswordAgain] = useState("");
+
+  useEffect(() => {
+    if (!open) {
+      setNewPassword("");
+      setNewPasswordAgain("");
+    }
+  }, [open]);
 
   const handleCloseBtnClick = () => {
     onOpenChange(false);
@@ -37,7 +47,7 @@ function ChangeMemberPasswordDialog({ open, onOpenChange, user, onSuccess }: Pro
   };
 
   const handleSaveBtnClick = async () => {
-    if (!user) return;
+    if (!user || saving) return;
 
     if (newPassword === "" || newPasswordAgain === "") {
       toast.error(t("message.fill-all"));
@@ -50,14 +60,25 @@ function ChangeMemberPasswordDialog({ open, onOpenChange, user, onSuccess }: Pro
       return;
     }
 
+    setSaving(true);
     try {
-      await updateUser({
+      // Do not retain the submitted password in the React Query mutation cache.
+      await userServiceClient.updateUser({
         user: {
           name: user.name,
           password: newPassword,
         },
-        updateMask: ["password"],
+        updateMask: { paths: ["password"] },
       });
+      if (currentUser?.name === user.name) {
+        // Public reads accept anonymous requests. Refresh before returning to a private list.
+        try {
+          await refreshAccessToken();
+        } catch {
+          redirectOnAuthFailure(true);
+          return;
+        }
+      }
       toast(t("message.password-changed"));
       onSuccess?.();
       onOpenChange(false);
@@ -65,13 +86,15 @@ function ChangeMemberPasswordDialog({ open, onOpenChange, user, onSuccess }: Pro
       await handleError(error, toast.error, {
         context: "Change member password",
       });
+    } finally {
+      setSaving(false);
     }
   };
 
   if (!user) return null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>
@@ -84,6 +107,8 @@ function ChangeMemberPasswordDialog({ open, onOpenChange, user, onSuccess }: Pro
             <Input
               id="newPassword"
               type="password"
+              autoComplete="new-password"
+              disabled={saving}
               placeholder={t("auth.new-password")}
               value={newPassword}
               onChange={handleNewPasswordChanged}
@@ -94,6 +119,8 @@ function ChangeMemberPasswordDialog({ open, onOpenChange, user, onSuccess }: Pro
             <Input
               id="newPasswordAgain"
               type="password"
+              autoComplete="new-password"
+              disabled={saving}
               placeholder={t("auth.repeat-new-password")}
               value={newPasswordAgain}
               onChange={handleNewPasswordAgainChanged}
@@ -101,10 +128,12 @@ function ChangeMemberPasswordDialog({ open, onOpenChange, user, onSuccess }: Pro
           </div>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={handleCloseBtnClick}>
+          <Button disabled={saving} variant="ghost" onClick={handleCloseBtnClick}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={handleSaveBtnClick}>{t("common.save")}</Button>
+          <Button disabled={saving} onClick={handleSaveBtnClick}>
+            {t("common.save")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

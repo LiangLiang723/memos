@@ -2,8 +2,6 @@ package v1
 
 import (
 	"context"
-	"slices"
-	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -35,61 +33,59 @@ func (s *APIV1Service) SetMemoAttachments(ctx context.Context, request *v1pb.Set
 	if memo.CreatorID != user.ID && !isSuperUser(user) {
 		return nil, status.Errorf(codes.PermissionDenied, "permission denied")
 	}
-	attachments, err := s.Store.ListAttachments(ctx, &store.FindAttachment{
-		MemoID: &memo.ID,
-	})
+	add, remove, err := s.planMemoAttachments(ctx, user, memo.ID, request.Attachments)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to list attachments")
+		return nil, err
 	}
-
-	// Delete attachments that are not in the request.
-	for _, attachment := range attachments {
-		found := false
-		for _, requestAttachment := range request.Attachments {
-			requestAttachmentUID, err := ExtractAttachmentUIDFromName(requestAttachment.Name)
-			if err != nil {
-				return nil, status.Errorf(codes.InvalidArgument, "invalid attachment name: %v", err)
-			}
-			if attachment.UID == requestAttachmentUID {
-				found = true
-				break
-			}
-		}
-		if !found {
-			if err = s.Store.DeleteAttachment(ctx, &store.DeleteAttachment{
-				ID:     int32(attachment.ID),
-				MemoID: &memo.ID,
-			}); err != nil {
-				return nil, status.Errorf(codes.Internal, "failed to delete attachment")
-			}
-		}
+	if err := s.Store.ReplaceMemoAttachments(ctx, memo.ID, add, remove); err != nil {
+		return nil, status.Errorf(codes.Aborted, "could not update attachments: %v", err)
 	}
-
-	slices.Reverse(request.Attachments)
-	// Update attachments' memo_id in the request.
-	for index, attachment := range request.Attachments {
-		attachmentUID, err := ExtractAttachmentUIDFromName(attachment.Name)
-		if err != nil {
-			return nil, status.Errorf(codes.InvalidArgument, "invalid attachment name: %v", err)
-		}
-		tempAttachment, err := s.Store.GetAttachment(ctx, &store.FindAttachment{UID: &attachmentUID})
-		if err != nil {
-			return nil, status.Errorf(codes.Internal, "failed to get attachment: %v", err)
-		}
-		if tempAttachment == nil {
-			return nil, status.Errorf(codes.NotFound, "attachment not found: %s", attachmentUID)
-		}
-		updatedTs := time.Now().Unix() + int64(index)
-		if err := s.Store.UpdateAttachment(ctx, &store.UpdateAttachment{
-			ID:        tempAttachment.ID,
-			MemoID:    &memo.ID,
-			UpdatedTs: &updatedTs,
-		}); err != nil {
-			return nil, status.Errorf(codes.Internal, "failed to update attachment: %v", err)
-		}
-	}
-
 	return &emptypb.Empty{}, nil
+}
+
+// Validate the entire set, including removals, before changing an existing memo.
+func (s *APIV1Service) planMemoAttachments(ctx context.Context, user *store.User, memoID int32, requested []*v1pb.Attachment) (add, remove []*store.Attachment, err error) {
+	wanted := make(map[string]bool, len(requested))
+	for _, entry := range requested {
+		uid, err := ExtractAttachmentUIDFromName(entry.GetName())
+		if err != nil || wanted[uid] {
+			return nil, nil, status.Errorf(codes.InvalidArgument, "invalid or repeated attachment name")
+		}
+		wanted[uid] = true
+		a, err := s.Store.GetAttachment(ctx, &store.FindAttachment{UID: &uid})
+		if err != nil {
+			return nil, nil, status.Errorf(codes.Internal, "failed to load attachment")
+		}
+		if a == nil {
+			return nil, nil, status.Errorf(codes.NotFound, "attachment not found")
+		}
+		if a.CreatorID != user.ID && !isSuperUser(user) {
+			return nil, nil, status.Errorf(codes.PermissionDenied, "cannot attach another user's file")
+		}
+		if a.MemoID != nil {
+			if *a.MemoID != memoID {
+				return nil, nil, status.Errorf(codes.FailedPrecondition, "attachment already bound to another memo")
+			}
+		} else {
+			add = append(add, a)
+		}
+	}
+	if memoID != 0 {
+		current, err := s.Store.ListAttachments(ctx, &store.FindAttachment{MemoID: &memoID})
+		if err != nil {
+			return nil, nil, status.Errorf(codes.Internal, "failed to list attachments")
+		}
+		for _, a := range current {
+			if wanted[a.UID] {
+				continue
+			}
+			if a.CreatorID != user.ID && !isSuperUser(user) {
+				return nil, nil, status.Errorf(codes.PermissionDenied, "cannot remove another user's file")
+			}
+			remove = append(remove, a)
+		}
+	}
+	return add, remove, nil
 }
 
 func (s *APIV1Service) ListMemoAttachments(ctx context.Context, request *v1pb.ListMemoAttachmentsRequest) (*v1pb.ListMemoAttachmentsResponse, error) {

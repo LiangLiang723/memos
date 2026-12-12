@@ -7,12 +7,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useDebounce } from "react-use";
 import { useLocationCandidates, useReverseGeocoding } from "@/components/map";
-import useMediaQuery from "@/hooks/useMediaQuery";
 import { resolveLocationLabel } from "@/components/map/geocoding";
 import { getImageLocationCandidateDistanceMeters, getMapSettingWithDefaults } from "@/components/map/map-setting";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useInstance } from "@/contexts/InstanceContext";
+import useMediaQuery from "@/hooks/useMediaQuery";
 import { LocationSchema, type MemoRelation } from "@/types/proto/api/v1/memo_service_pb";
 import { getAttachmentUrl } from "@/utils/attachment";
 import { useTranslate } from "@/utils/i18n";
@@ -194,8 +194,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
               lat,
               lng,
               provider: mapSetting.provider,
-              amapApiKey: mapSetting.amapApiKey,
-              amapSecurityKey: mapSetting.amapSecurityKey,
+
               fallbackLabel,
             });
           } catch {
@@ -235,8 +234,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
               lat,
               lng,
               provider: mapSetting.provider,
-              amapApiKey: mapSetting.amapApiKey,
-              amapSecurityKey: mapSetting.amapSecurityKey,
+
               fallbackLabel,
             });
           } catch {
@@ -260,8 +258,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
     };
   }, [
     imageCandidateDistanceMeters,
-    mapSetting.amapApiKey,
-    mapSetting.amapSecurityKey,
+
     mapSetting.provider,
     state.localFiles,
     state.metadata.attachments,
@@ -436,8 +433,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
           lat,
           lng,
           provider: mapSetting.provider,
-          amapApiKey: mapSetting.amapApiKey,
-          amapSecurityKey: mapSetting.amapSecurityKey,
+
           fallbackLabel,
         });
       } catch {
@@ -448,7 +444,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
       location.setPlaceholder(label);
       setActiveSeed({ label, kind: "current" });
     });
-  }, [location, mapSetting.amapApiKey, mapSetting.amapSecurityKey, mapSetting.provider, requestCurrentPosition]);
+  }, [location, mapSetting.provider, requestCurrentPosition]);
 
   const handleToggleFocusMode = useCallback(() => {
     onToggleFocusMode?.();
@@ -462,7 +458,13 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
         {props.compact ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="px-2 shadow-sm hover:shadow-md transition-all duration-200" title={t("common.collapse")} aria-label={t("common.collapse")}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="px-2 shadow-sm hover:shadow-md transition-all duration-200"
+                title={t("common.collapse")}
+                aria-label={t("common.collapse")}
+              >
                 <MoreHorizontal className="size-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -536,17 +538,35 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
             </Button>
 
             {/* Link memo button */}
-            <Button variant="outline" size="sm" onClick={handleOpenLinkDialog} title={t("tooltip.link-memo")} className="px-2 shadow-sm hover:shadow-md transition-all duration-200">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleOpenLinkDialog}
+              title={t("tooltip.link-memo")}
+              className="px-2 shadow-sm hover:shadow-md transition-all duration-200"
+            >
               <LinkIcon className="size-4" />
             </Button>
 
             {/* Location button */}
-            <Button variant="outline" size="sm" onClick={handleLocationClick} title={t("tooltip.select-location")} className="px-2 shadow-sm hover:shadow-md transition-all duration-200">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLocationClick}
+              title={t("tooltip.select-location")}
+              className="px-2 shadow-sm hover:shadow-md transition-all duration-200"
+            >
               <MapPinIcon className="size-4" />
             </Button>
 
             {/* Focus mode button */}
-            <Button variant="outline" size="sm" onClick={handleToggleFocusMode} title={t("editor.focus-mode")} className="px-2 shadow-sm hover:shadow-md transition-all duration-200">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleToggleFocusMode}
+              title={t("editor.focus-mode")}
+              className="px-2 shadow-sm hover:shadow-md transition-all duration-200"
+            >
               <Maximize2Icon className="size-4" />
             </Button>
           </>
@@ -560,7 +580,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
         onChange={handleFileInputChange}
         type="file"
         multiple={true}
-        accept="image/*"
+        accept="image/*,video/*,.heic,.heif"
       />
 
       <input
@@ -606,4 +626,3 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
 };
 
 export default InsertMenu;
-

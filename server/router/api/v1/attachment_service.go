@@ -3,14 +3,15 @@ package v1
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,7 +23,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/usememos/memos/internal/profile"
-	"github.com/usememos/memos/internal/util"
+	"github.com/usememos/memos/internal/ratelimit"
 	"github.com/usememos/memos/plugin/filter"
 	"github.com/usememos/memos/plugin/storage/s3"
 	v1pb "github.com/usememos/memos/proto/gen/api/v1"
@@ -37,7 +38,7 @@ const (
 	MaxUploadBufferSizeBytes = 32 << 20
 	MebiByte                 = 1024 * 1024
 	// ThumbnailCacheFolder is the folder name where the thumbnail images are stored.
-	ThumbnailCacheFolder = ".thumbnail_cache"
+	ThumbnailCacheFolder = store.ThumbnailCacheFolder
 
 	// defaultJPEGQuality is the JPEG quality used when re-encoding images for EXIF stripping.
 	// Quality 95 maintains visual quality while ensuring metadata is removed.
@@ -69,85 +70,104 @@ func (s *APIV1Service) CreateAttachment(ctx context.Context, request *v1pb.Creat
 		return nil, status.Errorf(codes.Unauthenticated, "user not authenticated")
 	}
 
-	// Validate required fields
-	if request.Attachment == nil {
-		return nil, status.Errorf(codes.InvalidArgument, "attachment is required")
+	if err := s.charge(ratelimit.ScopeUploadUser, strconv.Itoa(int(user.ID))); err != nil {
+		return nil, err
 	}
-	if request.Attachment.Filename == "" {
-		return nil, status.Errorf(codes.InvalidArgument, "filename is required")
-	}
-	if !validateFilename(request.Attachment.Filename) {
-		return nil, status.Errorf(codes.InvalidArgument, "filename contains invalid characters or format")
-	}
-	if request.Attachment.Type == "" {
-		ext := filepath.Ext(request.Attachment.Filename)
-		mimeType := mime.TypeByExtension(ext)
-		if mimeType == "" {
-			mimeType = http.DetectContentType(request.Attachment.Content)
-		}
-		// ParseMediaType to strip parameters
-		mediaType, _, err := mime.ParseMediaType(mimeType)
-		if err == nil {
-			request.Attachment.Type = mediaType
-		}
-	}
-	if request.Attachment.Type == "" {
-		request.Attachment.Type = "application/octet-stream"
-	}
-	if !isValidMimeType(request.Attachment.Type) {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid MIME type format")
-	}
+	return s.persistAttachment(ctx, user, request.GetAttachment(), request.GetAttachmentId(), bytes.NewReader(request.GetAttachment().GetContent()), int64(len(request.GetAttachment().GetContent())))
+}
 
-	attachmentUID, err := ValidateAndGenerateUID(request.AttachmentId)
+func (s *APIV1Service) attachmentMetadata(ctx context.Context, user *store.User, meta *v1pb.Attachment, uid string, size int64) (*store.Attachment, error) {
+	if meta == nil || !validateFilename(meta.Filename) || strings.ContainsAny(meta.Filename, "\r\n\x00") {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid attachment filename")
+	}
+	id, err := ValidateAndGenerateUID(uid)
 	if err != nil {
 		return nil, err
 	}
-
-	create := &store.Attachment{
-		UID:       attachmentUID,
-		CreatorID: user.ID,
-		Filename:  request.Attachment.Filename,
-		Type:      request.Attachment.Type,
-	}
-
-	instanceStorageSetting, err := s.Store.GetInstanceStorageSetting(ctx)
+	setting, err := s.Store.GetInstanceStorageSetting(ctx)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to get instance storage setting: %v", err)
+		return nil, status.Errorf(codes.Internal, "failed to get storage setting")
 	}
-	size := binary.Size(request.Attachment.Content)
-	uploadSizeLimit := int(instanceStorageSetting.UploadSizeLimitMb) * MebiByte
-	if uploadSizeLimit == 0 {
-		uploadSizeLimit = MaxUploadBufferSizeBytes
+	limit := setting.UploadSizeLimitMb
+	if limit <= 0 {
+		limit = MaxUploadBufferSizeBytes / MebiByte
 	}
-	if size > uploadSizeLimit {
+	if size < 0 || size > limit*MebiByte {
 		return nil, status.Errorf(codes.InvalidArgument, "file size exceeds the limit")
 	}
-	create.Size = int64(size)
-	create.Blob = request.Attachment.Content
-
-	if err := SaveAttachmentBlob(ctx, s.Profile, s.Store, create); err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to save attachment blob: %v", err)
+	create := &store.Attachment{UID: id, CreatorID: user.ID, Filename: meta.Filename, Size: size}
+	if meta.Type != "" {
+		mediaType, _, err := mime.ParseMediaType(meta.Type)
+		if err != nil || !isValidMimeType(mediaType) {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid MIME type format")
+		}
+		create.Type = mediaType
 	}
-
-	if request.Attachment.Memo != nil {
-		memoUID, err := ExtractMemoUIDFromName(*request.Attachment.Memo)
+	if meta.Memo != nil {
+		memoUID, err := ExtractMemoUIDFromName(*meta.Memo)
 		if err != nil {
-			return nil, status.Errorf(codes.InvalidArgument, "invalid memo name: %v", err)
+			return nil, status.Errorf(codes.InvalidArgument, "invalid memo name")
 		}
 		memo, err := s.Store.GetMemo(ctx, &store.FindMemo{UID: &memoUID})
 		if err != nil {
-			return nil, status.Errorf(codes.Internal, "failed to find memo: %v", err)
+			return nil, status.Errorf(codes.Internal, "failed to find memo")
 		}
 		if memo == nil {
-			return nil, status.Errorf(codes.NotFound, "memo not found: %s", *request.Attachment.Memo)
+			return nil, status.Errorf(codes.NotFound, "memo not found")
+		}
+		if memo.CreatorID != user.ID && !isSuperUser(user) {
+			return nil, status.Errorf(codes.PermissionDenied, "permission denied")
 		}
 		create.MemoID = &memo.ID
 	}
+	return create, nil
+}
+
+func (s *APIV1Service) persistAttachment(ctx context.Context, user *store.User, meta *v1pb.Attachment, uid string, source io.ReadSeeker, size int64) (*v1pb.Attachment, error) {
+	create, err := s.attachmentMetadata(ctx, user, meta, uid, size)
+	if err != nil {
+		return nil, err
+	}
+	if create.Type == "" || create.Type == "application/octet-stream" {
+		ext := strings.ToLower(filepath.Ext(create.Filename))
+		switch ext {
+		case ".heic", ".heif":
+			create.Type = "image/" + ext[1:]
+		default:
+			if create.Type == "" {
+				detected := mime.TypeByExtension(ext)
+				if detected == "" {
+					header, err := io.ReadAll(io.LimitReader(source, 512))
+					if err != nil {
+						return nil, status.Errorf(codes.Internal, "failed to read attachment header")
+					}
+					if _, err := source.Seek(0, io.SeekStart); err != nil {
+						return nil, status.Errorf(codes.Internal, "failed to rewind attachment")
+					}
+					detected = http.DetectContentType(header)
+				}
+				create.Type, _, _ = mime.ParseMediaType(detected)
+				if !isValidMimeType(create.Type) {
+					create.Type = "application/octet-stream"
+				}
+			}
+		}
+	}
+	if err := saveAttachmentSource(ctx, s.Profile, s.Store, create, source); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to save attachment data")
+	}
 	attachment, err := s.Store.CreateAttachment(ctx, create)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to create attachment: %v", err)
+		// Only new, exclusively created files belong to this attempt.
+		if create.StorageType == storepb.AttachmentStorageType_LOCAL {
+			_ = os.Remove(resolveAttachmentPath(s.Profile.Data, create.Reference))
+		} else if obj := create.Payload.GetS3Object(); obj != nil {
+			if client, err := s3.NewClient(context.WithoutCancel(ctx), obj.S3Config); err == nil {
+				removeNewS3Object(ctx, client, obj.Key)
+			}
+		}
+		return nil, status.Errorf(codes.Internal, "failed to create attachment")
 	}
-
 	return convertAttachmentFromStore(attachment), nil
 }
 
@@ -172,11 +192,11 @@ func (s *APIV1Service) ListAttachments(ctx context.Context, request *v1pb.ListAt
 	// Parse page token for offset
 	offset := 0
 	if request.PageToken != "" {
-		// Simple implementation: page token is the offset as string
-		// In production, you might want to use encrypted tokens
-		if parsed, err := fmt.Sscanf(request.PageToken, "%d", &offset); err != nil || parsed != 1 {
+		parsed, err := strconv.ParseUint(request.PageToken, 10, 31)
+		if err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "invalid page token")
 		}
+		offset = int(parsed)
 	}
 
 	filters := []string{}
@@ -189,82 +209,27 @@ func (s *APIV1Service) ListAttachments(ctx context.Context, request *v1pb.ListAt
 		filters = append(filters, request.Filter)
 	}
 
-	response := &v1pb.ListAttachmentsResponse{}
-	nextOffset := offset
-	maxScanIterations := 100
-
-	for i := 0; i < maxScanIterations && len(response.Attachments) < pageSize; i++ {
-		findAttachment := &store.FindAttachment{
-			Limit:   &pageSize,
-			Offset:  &nextOffset,
-			Filters: filters,
-		}
-
-		attachments, err := s.Store.ListAttachments(ctx, findAttachment)
-		if err != nil {
-			return nil, status.Errorf(codes.Internal, "failed to list attachments: %v", err)
-		}
-		if len(attachments) == 0 {
-			nextOffset = -1
-			break
-		}
-
-		nextOffset += len(attachments)
-		for _, attachment := range attachments {
-			allowed, err := s.canAccessAttachmentInList(ctx, user, attachment)
-			if err != nil {
-				continue
-			}
-			if !allowed {
-				continue
-			}
-
-			response.Attachments = append(response.Attachments, convertAttachmentFromStore(attachment))
-			if len(response.Attachments) >= pageSize {
-				break
-			}
-		}
-
-		if len(attachments) < pageSize {
-			nextOffset = -1
-			break
-		}
+	// The existing LEFT JOIN with memo can filter by visibility in one query.
+	// Fetch one more visible row to distinguish a full final page.
+	limit := pageSize + 1
+	find := &store.FindAttachment{Limit: &limit, Offset: &offset, Filters: filters}
+	if !isSuperUser(user) {
+		find.ViewerID = &user.ID
 	}
-
-	// For simplicity, set total size to the number of returned attachments.
-	// In a full implementation, you'd want a separate count query
-	response.TotalSize = int32(len(response.Attachments))
-
-	if nextOffset >= 0 && len(response.Attachments) == pageSize {
-		response.NextPageToken = fmt.Sprintf("%d", nextOffset)
-	}
-
-	return response, nil
-}
-
-func (s *APIV1Service) canAccessAttachmentInList(ctx context.Context, user *store.User, attachment *store.Attachment) (bool, error) {
-	if isSuperUser(user) {
-		return true, nil
-	}
-
-	if attachment.MemoID == nil {
-		return attachment.CreatorID == user.ID, nil
-	}
-
-	memo, err := s.Store.GetMemo(ctx, &store.FindMemo{ID: attachment.MemoID})
+	rows, err := s.Store.ListAttachments(ctx, find)
 	if err != nil {
-		return false, nil
+		return nil, status.Errorf(codes.Internal, "failed to list attachments")
 	}
-	if memo == nil {
-		// Treat dangling memo references as unlinked attachments.
-		return attachment.CreatorID == user.ID, nil
+	response := &v1pb.ListAttachmentsResponse{}
+	if len(rows) > pageSize {
+		response.NextPageToken = strconv.Itoa(offset + pageSize)
+		rows = rows[:pageSize]
 	}
-
-	if memo.Visibility == store.Private && memo.CreatorID != user.ID {
-		return false, nil
+	for _, a := range rows {
+		response.Attachments = append(response.Attachments, convertAttachmentFromStore(a))
 	}
-
-	return true, nil
+	response.TotalSize = int32(len(rows))
+	return response, nil
 }
 
 func (s *APIV1Service) GetAttachment(ctx context.Context, request *v1pb.GetAttachmentRequest) (*v1pb.Attachment, error) {
@@ -289,7 +254,7 @@ func (s *APIV1Service) GetAttachment(ctx context.Context, request *v1pb.GetAttac
 }
 
 func (s *APIV1Service) UpdateAttachment(ctx context.Context, request *v1pb.UpdateAttachmentRequest) (*v1pb.Attachment, error) {
-	attachmentUID, err := ExtractAttachmentUIDFromName(request.Attachment.Name)
+	attachmentUID, err := ExtractAttachmentUIDFromName(request.GetAttachment().GetName())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid attachment id: %v", err)
 	}
@@ -387,60 +352,27 @@ func convertAttachmentFromStore(attachment *store.Attachment) *v1pb.Attachment {
 	return attachmentMessage
 }
 
-// SaveAttachmentBlob saves the blob of attachment based on the storage config.
+// SaveAttachmentBlob stores the provided bytes in the configured backend.
 func SaveAttachmentBlob(ctx context.Context, profile *profile.Profile, stores *store.Store, create *store.Attachment) error {
+	return saveAttachmentSource(ctx, profile, stores, create, bytes.NewReader(create.Blob))
+}
+
+// saveAttachmentSource streams local/S3 uploads; only database blobs need the entire file in memory.
+func saveAttachmentSource(ctx context.Context, profile *profile.Profile, stores *store.Store, create *store.Attachment, source io.ReadSeeker) error {
 	instanceStorageSetting, err := stores.GetInstanceStorageSetting(ctx)
 	if err != nil {
-		return errors.Wrap(err, "Failed to find instance storage setting")
+		return errors.Wrap(err, "failed to get storage setting")
 	}
-
 	if instanceStorageSetting.StorageType == storepb.InstanceStorageSetting_LOCAL {
-		filepathTemplate := "assets/{timestamp}_{filename}"
-		if instanceStorageSetting.FilepathTemplate != "" {
-			filepathTemplate = instanceStorageSetting.FilepathTemplate
+		template := instanceStorageSetting.FilepathTemplate
+		if template == "" {
+			template = "assets/{timestamp}_{filename}"
 		}
-
-		internalPath := filepathTemplate
-		if !strings.Contains(internalPath, "{filename}") {
-			internalPath = filepath.Join(internalPath, "{filename}")
+		ref, err := writeLocalAttachment(profile.Data, attachmentPathForTemplate(template, create), create.UID, source)
+		if err != nil {
+			return err
 		}
-		internalPath = replaceFilenameWithPathTemplate(internalPath, create.Filename)
-		internalPath = filepath.ToSlash(internalPath)
-
-		// Ensure the directory exists.
-		osPath := filepath.FromSlash(internalPath)
-		if !filepath.IsAbs(osPath) {
-			osPath = filepath.Join(profile.Data, osPath)
-		}
-		dir := filepath.Dir(osPath)
-		if err = os.MkdirAll(dir, os.ModePerm); err != nil {
-			return errors.Wrap(err, "Failed to create directory")
-		}
-
-		// If the target path is already occupied by another attachment, append a timestamp
-		// to generate a unique path. This prevents two attachments from sharing a physical
-		// file, which would cause data loss when either one is deleted.
-		if _, statErr := os.Stat(osPath); statErr == nil {
-			ext := filepath.Ext(create.Filename)
-			base := strings.TrimSuffix(create.Filename, ext)
-			uniqueFilename := base + "_" + time.Now().Format("20060102150405") + ext
-			lastSlash := strings.LastIndex(internalPath, "/")
-			if lastSlash >= 0 {
-				internalPath = internalPath[:lastSlash+1] + uniqueFilename
-			} else {
-				internalPath = uniqueFilename
-			}
-			osPath = filepath.FromSlash(internalPath)
-			if !filepath.IsAbs(osPath) {
-				osPath = filepath.Join(profile.Data, osPath)
-			}
-		}
-
-		// Write the blob to the file.
-		if err := os.WriteFile(osPath, create.Blob, 0644); err != nil {
-			return errors.Wrap(err, "Failed to write file")
-		}
-		create.Reference = internalPath
+		create.Reference = ref
 		create.Blob = nil
 		create.StorageType = storepb.AttachmentStorageType_LOCAL
 	} else if instanceStorageSetting.StorageType == storepb.InstanceStorageSetting_S3 {
@@ -453,17 +385,20 @@ func SaveAttachmentBlob(ctx context.Context, profile *profile.Profile, stores *s
 			return errors.Wrap(err, "Failed to create s3 client")
 		}
 
-		filepathTemplate := instanceStorageSetting.FilepathTemplate
-		if !strings.Contains(filepathTemplate, "{filename}") {
-			filepathTemplate = filepath.Join(filepathTemplate, "{filename}")
+		objectKey := attachmentPathForTemplate(instanceStorageSetting.FilepathTemplate, create)
+		key, err := s3Client.UploadObject(ctx, objectKey, create.Type, source)
+		if errors.Is(err, s3.ErrObjectExists) {
+			if _, err := source.Seek(0, io.SeekStart); err != nil {
+				return errors.Wrap(err, "rewind upload after object key collision")
+			}
+			key, err = s3Client.UploadObject(ctx, collisionReference(objectKey, create.UID), create.Type, source)
 		}
-		filepathTemplate = replaceFilenameWithPathTemplate(filepathTemplate, create.Filename)
-		key, err := s3Client.UploadObject(ctx, filepathTemplate, create.Type, bytes.NewReader(create.Blob))
 		if err != nil {
 			return errors.Wrap(err, "Failed to upload via s3 client")
 		}
 		presignURL, err := s3Client.PresignGetObject(ctx, key)
 		if err != nil {
+			removeNewS3Object(ctx, s3Client, key)
 			return errors.Wrap(err, "Failed to presign via s3 client")
 		}
 
@@ -479,9 +414,23 @@ func SaveAttachmentBlob(ctx context.Context, profile *profile.Profile, stores *s
 				},
 			},
 		}
+	} else {
+		create.Blob, err = io.ReadAll(source)
+		if err != nil {
+			return errors.Wrap(err, "failed to read database attachment")
+		}
 	}
 
 	return nil
+}
+
+// A failed request may already be cancelled when the new object needs to be removed.
+func removeNewS3Object(ctx context.Context, client *s3.Client, key string) {
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
+	if err := client.DeleteObject(cleanup, key); err != nil {
+		slog.Warn("Failed to remove uncommitted S3 upload")
+	}
 }
 
 func (s *APIV1Service) GetAttachmentBlob(attachment *store.Attachment) ([]byte, error) {
@@ -539,12 +488,19 @@ func (s *APIV1Service) GetAttachmentBlob(attachment *store.Attachment) ([]byte, 
 
 var fileKeyPattern = regexp.MustCompile(`\{[a-z]{1,9}\}`)
 
-func replaceFilenameWithPathTemplate(path, filename string) string {
+func attachmentPathForTemplate(filepathTemplate string, attachment *store.Attachment) string {
+	internalPath := filepathTemplate
+	if !strings.Contains(internalPath, "{filename}") {
+		internalPath = filepath.Join(internalPath, "{filename}")
+	}
 	t := time.Now()
-	path = fileKeyPattern.ReplaceAllStringFunc(path, func(s string) string {
+	if attachment.CreatedTs != 0 {
+		t = time.Unix(attachment.CreatedTs, 0)
+	}
+	internalPath = fileKeyPattern.ReplaceAllStringFunc(internalPath, func(s string) string {
 		switch s {
 		case "{filename}":
-			return filename
+			return attachment.Filename
 		case "{timestamp}":
 			return fmt.Sprintf("%d", t.Unix())
 		case "{year}":
@@ -560,12 +516,12 @@ func replaceFilenameWithPathTemplate(path, filename string) string {
 		case "{second}":
 			return fmt.Sprintf("%02d", t.Second())
 		case "{uuid}":
-			return util.GenUUID()
+			return attachment.UID
 		default:
 			return s
 		}
 	})
-	return path
+	return filepath.ToSlash(internalPath)
 }
 
 func validateFilename(filename string) bool {

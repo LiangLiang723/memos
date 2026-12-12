@@ -7,8 +7,6 @@ interface InstanceConfig {
     disallowPublicVisibility: boolean;
     mapSetting: {
       provider: number;
-      amapApiKey: string;
-      amapSecurityKey: string;
     };
   };
 }
@@ -18,8 +16,6 @@ let instanceConfig: InstanceConfig = {
     disallowPublicVisibility: false,
     mapSetting: {
       provider: 0,
-      amapApiKey: "",
-      amapSecurityKey: "",
     },
   },
 };

@@ -590,3 +590,42 @@ func TestInboxMultipleReceivers(t *testing.T) {
 
 	ts.Close()
 }
+
+func TestSQLiteInboxWritesBothNotificationFormats(t *testing.T) {
+	if getDriverFromEnv() != "sqlite" {
+		t.Skip("only the SQLite fork has the 0.27.3 migration collision")
+	}
+	ctx := t.Context()
+	st := NewTestingStore(ctx, t)
+	defer st.Close()
+	user, err := createTestingHostUser(ctx, st)
+	require.NoError(t, err)
+	activity, err := st.CreateActivity(ctx, &store.Activity{
+		CreatorID: user.ID, Type: store.ActivityTypeMemoComment, Level: store.ActivityLevelInfo,
+		Payload: &storepb.ActivityPayload{MemoComment: &storepb.ActivityMemoCommentPayload{MemoId: 51, RelatedMemoId: 37}},
+	})
+	require.NoError(t, err)
+	inbox, err := st.CreateInbox(ctx, &store.Inbox{
+		SenderID: user.ID, ReceiverID: user.ID, Status: store.UNREAD,
+		Message: &storepb.InboxMessage{Type: storepb.InboxMessage_MEMO_COMMENT, ActivityId: &activity.ID},
+	})
+	require.NoError(t, err)
+	archived := store.ARCHIVED
+	updated, err := st.UpdateInbox(ctx, &store.UpdateInbox{ID: inbox.ID, Status: archived})
+	require.NoError(t, err)
+	require.Equal(t, activity.ID, updated.Message.GetActivityId())
+	rows, err := st.ListInboxes(ctx, &store.FindInbox{ID: &inbox.ID})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Equal(t, activity.ID, rows[0].Message.GetActivityId())
+	var id, comment, parent int32
+	require.NoError(t, st.GetDriver().GetDB().QueryRowContext(ctx, `
+		SELECT json_extract(message,'$.activityId'),json_extract(message,'$.memoComment.memoId'),
+		       json_extract(message,'$.memoComment.relatedMemoId') FROM inbox WHERE id=?`, inbox.ID).Scan(&id, &comment, &parent))
+	require.Equal(t, activity.ID, id)
+	require.EqualValues(t, 51, comment)
+	require.EqualValues(t, 37, parent)
+	ver, err := st.GetCurrentSchemaVersion()
+	require.NoError(t, err)
+	require.Equal(t, "0.27.3", ver)
+}

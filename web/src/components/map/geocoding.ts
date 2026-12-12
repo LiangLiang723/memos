@@ -1,10 +1,8 @@
-import SparkMD5 from "spark-md5";
+import { instanceServiceClient } from "@/connect";
 import { InstanceSetting_MemoRelatedSetting_MapSetting_MapProvider } from "@/types/proto/api/v1/instance_service_pb";
 import { wgs84ToGcj02 } from "./coord";
 
 const OSM_GEOCODING_ENDPOINT = "https://nominatim.openstreetmap.org/reverse";
-const AMAP_REVERSE_GEOCODING_ENDPOINT = "https://restapi.amap.com/v3/geocode/regeo";
-const AMAP_PLACE_AROUND_ENDPOINT = "https://restapi.amap.com/v3/place/around";
 export const DEFAULT_AMAP_PLACEHOLDER = "Selected location";
 
 type OSMReverseGeocodingResponse = {
@@ -57,8 +55,6 @@ type ResolveLocationLabelParams = {
   lat: number;
   lng: number;
   provider: InstanceSetting_MemoRelatedSetting_MapSetting_MapProvider;
-  amapApiKey?: string;
-  amapSecurityKey?: string;
   fallbackLabel: string;
 };
 
@@ -119,76 +115,29 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs: number): Promise<
   }
 }
 
-function buildAmapDebugLabel(
-  fallbackLabel: string,
-  response?: { status?: string; infocode?: string; info?: string },
-  reason?: string,
-): string {
-  const parts = [
-    response?.status ? `status=${response.status}` : "",
-    response?.infocode ? `infocode=${response.infocode}` : "",
-    response?.info || reason || "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-  return parts ? `${fallbackLabel} [${parts}]` : fallbackLabel;
-}
-
-function buildSignedAmapUrl(endpoint: string, params: Record<string, string>, securityKey?: string): string {
-  const entries = Object.entries(params).sort(([left], [right]) => left.localeCompare(right));
-  const query = entries.map(([key, value]) => `${key}=${value}`).join("&");
-  const searchParams = new URLSearchParams(entries);
-
-  if (securityKey) {
-    searchParams.set("sig", SparkMD5.hash(`${query}${securityKey}`));
+async function fetchAmapReverseGeocoding(lat: number, lng: number, radius: number): Promise<AMapReverseGeocodingResponse | undefined> {
+  try {
+    const data = await instanceServiceClient.lookupLocation({ latitude: lat, longitude: lng, radius }, { timeoutMs: 5000 });
+    return {
+      status: "1",
+      regeocode: {
+        formatted_address: data.formattedAddress,
+        pois: data.places,
+        addressComponent: { city: data.city, district: data.district, township: data.township, neighborhood: { name: data.neighborhood } },
+      },
+    };
+  } catch {
+    return undefined;
   }
-
-  return `${endpoint}?${searchParams.toString()}`;
 }
 
-async function fetchAmapReverseGeocoding(
-  lat: number,
-  lng: number,
-  amapApiKey: string,
-  radius: number,
-  amapSecurityKey?: string,
-): Promise<AMapReverseGeocodingResponse | undefined> {
-  const url = buildSignedAmapUrl(
-    AMAP_REVERSE_GEOCODING_ENDPOINT,
-    {
-      extensions: "all",
-      key: amapApiKey,
-      location: `${lng},${lat}`,
-      output: "json",
-      radius: String(radius),
-    },
-    amapSecurityKey,
-  );
-  return fetchJsonWithTimeout<AMapReverseGeocodingResponse>(url, 1200);
-}
-
-async function fetchAmapNearbyPOIs(
-  lat: number,
-  lng: number,
-  amapApiKey: string,
-  radius: number,
-  amapSecurityKey?: string,
-): Promise<AMapPlaceAroundResponse | undefined> {
-  const url = buildSignedAmapUrl(
-    AMAP_PLACE_AROUND_ENDPOINT,
-    {
-      extensions: "base",
-      key: amapApiKey,
-      location: `${lng},${lat}`,
-      offset: "5",
-      output: "json",
-      page: "1",
-      radius: String(radius),
-      sortrule: "distance",
-    },
-    amapSecurityKey,
-  );
-  return fetchJsonWithTimeout<AMapPlaceAroundResponse>(url, 1500);
+async function fetchAmapNearbyPOIs(lat: number, lng: number, radius: number): Promise<AMapPlaceAroundResponse | undefined> {
+  try {
+    const data = await instanceServiceClient.lookupLocation({ latitude: lat, longitude: lng, radius, nearby: true }, { timeoutMs: 5000 });
+    return { status: "1", pois: data.places };
+  } catch {
+    return undefined;
+  }
 }
 
 function scorePOI(poi: AMapPOI): number {
@@ -235,21 +184,10 @@ function pickNearestAmapPOI(
   return withAreaSuffix(nearestPOI?.name, district, city) ?? nearestPOI?.name;
 }
 
-async function resolveAmapLocationLabel(
-  lat: number,
-  lng: number,
-  amapApiKey: string,
-  fallbackLabel: string,
-  amapSecurityKey?: string,
-): Promise<string> {
-  const nearbyPOIs = await fetchAmapNearbyPOIs(lat, lng, amapApiKey, 200, amapSecurityKey);
-  const areaDataPromise = fetchAmapReverseGeocoding(lat, lng, amapApiKey, 1000, amapSecurityKey);
-  const expandedPOIs = nearbyPOIs?.pois?.length ? nearbyPOIs : await fetchAmapNearbyPOIs(lat, lng, amapApiKey, 1000, amapSecurityKey);
-  if (expandedPOIs && expandedPOIs.status !== "1") {
-    const debugLabel = buildAmapDebugLabel(fallbackLabel, expandedPOIs, "place/around failed");
-    console.warn("AMap place/around failed", { lat, lng, response: expandedPOIs });
-    return debugLabel;
-  }
+async function resolveAmapLocationLabel(lat: number, lng: number, fallbackLabel: string): Promise<string> {
+  const nearbyPOIs = await fetchAmapNearbyPOIs(lat, lng, 200);
+  const areaDataPromise = fetchAmapReverseGeocoding(lat, lng, 1000);
+  const expandedPOIs = nearbyPOIs?.pois?.length ? nearbyPOIs : await fetchAmapNearbyPOIs(lat, lng, 1000);
   const areaData = await areaDataPromise;
   const city = Array.isArray(areaData?.regeocode?.addressComponent?.city)
     ? areaData?.regeocode?.addressComponent?.city[0]
@@ -262,9 +200,7 @@ async function resolveAmapLocationLabel(
 
   const data = areaData;
   if (!data || data.status !== "1") {
-    const debugLabel = buildAmapDebugLabel(fallbackLabel, data, data ? "regeo failed" : "request timeout or blocked");
-    console.warn("AMap regeo failed", { lat, lng, response: data });
-    return debugLabel;
+    return fallbackLabel;
   }
 
   const nearestPOI = pickNearestAmapPOI(data, district, city);
@@ -312,38 +248,25 @@ async function resolveOSMLocationLabel(lat: number, lng: number, fallbackLabel: 
   return normalizeDisplayName(data.display_name ?? "") || fallbackLabel;
 }
 
-export async function resolveLocationLabel({
-  lat,
-  lng,
-  provider,
-  amapApiKey,
-  amapSecurityKey,
-  fallbackLabel,
-}: ResolveLocationLabelParams): Promise<string> {
-  if (provider === InstanceSetting_MemoRelatedSetting_MapSetting_MapProvider.AMAP && amapApiKey) {
+export async function resolveLocationLabel({ lat, lng, provider, fallbackLabel }: ResolveLocationLabelParams): Promise<string> {
+  if (provider === InstanceSetting_MemoRelatedSetting_MapSetting_MapProvider.AMAP) {
     const [gcjLng, gcjLat] = wgs84ToGcj02(lng, lat);
-    return resolveAmapLocationLabel(gcjLat, gcjLng, amapApiKey, fallbackLabel, amapSecurityKey);
+    return resolveAmapLocationLabel(gcjLat, gcjLng, fallbackLabel);
   }
 
   return resolveOSMLocationLabel(lat, lng, fallbackLabel);
 }
 
-export async function resolveLocationCandidates({
-  lat,
-  lng,
-  provider,
-  amapApiKey,
-  amapSecurityKey,
-}: ResolveLocationLabelParams): Promise<string[]> {
-  if (provider !== InstanceSetting_MemoRelatedSetting_MapSetting_MapProvider.AMAP || !amapApiKey) {
+export async function resolveLocationCandidates({ lat, lng, provider }: ResolveLocationLabelParams): Promise<string[]> {
+  if (provider !== InstanceSetting_MemoRelatedSetting_MapSetting_MapProvider.AMAP) {
     return [];
   }
 
   const [gcjLng, gcjLat] = wgs84ToGcj02(lng, lat);
 
   const [nearbyData, areaData] = await Promise.all([
-    fetchAmapNearbyPOIs(gcjLat, gcjLng, amapApiKey, 1000, amapSecurityKey),
-    fetchAmapReverseGeocoding(gcjLat, gcjLng, amapApiKey, 1000, amapSecurityKey),
+    fetchAmapNearbyPOIs(gcjLat, gcjLng, 1000),
+    fetchAmapReverseGeocoding(gcjLat, gcjLng, 1000),
   ]);
 
   if (!nearbyData?.pois?.length) {

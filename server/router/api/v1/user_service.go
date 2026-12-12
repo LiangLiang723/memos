@@ -20,6 +20,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/usememos/memos/internal/base"
+	"github.com/usememos/memos/internal/ratelimit"
 	"github.com/usememos/memos/internal/util"
 	"github.com/usememos/memos/plugin/webhook"
 	v1pb "github.com/usememos/memos/proto/gen/api/v1"
@@ -99,13 +100,29 @@ func (s *APIV1Service) GetUser(ctx context.Context, request *v1pb.GetUserRequest
 	if user == nil {
 		return nil, status.Errorf(codes.NotFound, "user not found")
 	}
-	return convertUserFromStore(user), nil
+	view := convertUserFromStore(user)
+	viewer, err := s.fetchCurrentUser(ctx)
+	if err != nil || viewer == nil || (viewer.ID != user.ID && !isSuperUser(viewer)) {
+		view.Email = ""
+	}
+	return view, nil
 }
 
 func (s *APIV1Service) CreateUser(ctx context.Context, request *v1pb.CreateUserRequest) (*v1pb.User, error) {
 	// Get current user (might be nil for unauthenticated requests)
 	currentUser, _ := s.fetchCurrentUser(ctx)
+	if request.GetUser() == nil {
+		return nil, status.Errorf(codes.InvalidArgument, "user is required")
+	}
+	if !request.ValidateOnly && (currentUser == nil || !isSuperUser(currentUser)) {
+		peer := requestPeer(ctx)
+		if err := s.charge(ratelimit.ScopeSignupIP, peer); err != nil {
+			return nil, err
+		}
+	}
 
+	s.accountMu.Lock()
+	defer s.accountMu.Unlock()
 	// Check if there are any existing users (for first-time setup detection)
 	limitOne := 1
 	allUsers, err := s.Store.ListUsers(ctx, &store.FindUser{Limit: &limitOne})
@@ -183,7 +200,7 @@ func (s *APIV1Service) UpdateUser(ctx context.Context, request *v1pb.UpdateUserR
 	if request.UpdateMask == nil || len(request.UpdateMask.Paths) == 0 {
 		return nil, status.Errorf(codes.InvalidArgument, "update mask is empty")
 	}
-	userID, err := ExtractUserIDFromName(request.User.Name)
+	userID, err := ExtractUserIDFromName(request.GetUser().GetName())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid user name: %v", err)
 	}
@@ -283,6 +300,21 @@ func (s *APIV1Service) UpdateUser(ctx context.Context, request *v1pb.UpdateUserR
 		}
 	}
 
+	s.accountMu.Lock()
+	defer s.accountMu.Unlock()
+	disabling := update.RowStatus != nil && *update.RowStatus == store.Archived
+	if disabling || (update.Role != nil && *update.Role != store.RoleAdmin) {
+		if err := s.ensureAnotherAdmin(ctx, user); err != nil {
+			return nil, err
+		}
+	}
+	if update.PasswordHash != nil || disabling {
+		s.sessionMu.Lock()
+		defer s.sessionMu.Unlock()
+		if err := s.revokeOtherSessions(ctx, user.ID, !disabling && currentUser.ID == user.ID); err != nil {
+			return nil, status.Errorf(codes.Internal, "failed to revoke other sessions")
+		}
+	}
 	updatedUser, err := s.Store.UpdateUser(ctx, update)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to update user: %v", err)
@@ -315,10 +347,16 @@ func (s *APIV1Service) DeleteUser(ctx context.Context, request *v1pb.DeleteUserR
 		return nil, status.Errorf(codes.NotFound, "user not found")
 	}
 
-	if err := s.Store.DeleteUser(ctx, &store.DeleteUser{
-		ID: user.ID,
-	}); err != nil {
+	s.accountMu.Lock()
+	defer s.accountMu.Unlock()
+	if err := s.ensureAnotherAdmin(ctx, user); err != nil {
+		return nil, err
+	}
+	if err := s.Store.DeleteUserCompletely(ctx, user.ID); err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to delete user: %v", err)
+	}
+	if currentUser.ID == user.ID {
+		_ = s.clearAuthCookies(ctx)
 	}
 
 	return &emptypb.Empty{}, nil
@@ -1454,4 +1492,21 @@ func ExtractNotificationIDFromName(name string) (int32, error) {
 	}
 
 	return int32(id), nil
+}
+
+func (s *APIV1Service) ensureAnotherAdmin(ctx context.Context, user *store.User) error {
+	if user.Role != store.RoleAdmin || user.RowStatus == store.Archived {
+		return nil
+	}
+	role := store.RoleAdmin
+	admins, err := s.Store.ListUsers(ctx, &store.FindUser{Role: &role})
+	if err != nil {
+		return status.Errorf(codes.Internal, "failed to list administrators")
+	}
+	for _, other := range admins {
+		if other.ID != user.ID && other.RowStatus != store.Archived {
+			return nil
+		}
+	}
+	return status.Errorf(codes.FailedPrecondition, "cannot remove the last active administrator")
 }

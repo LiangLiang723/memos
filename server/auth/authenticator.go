@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
 	"log/slog"
 	"strings"
 	"time"
@@ -37,8 +38,8 @@ func NewAuthenticator(store *store.Store, secret string) *Authenticator {
 }
 
 // AuthenticateByAccessTokenV2 validates a short-lived access token.
-// Returns claims without database query (stateless validation).
-func (a *Authenticator) AuthenticateByAccessTokenV2(accessToken string) (*UserClaims, error) {
+// Reject tokens issued before a password change, archive or account deletion.
+func (a *Authenticator) AuthenticateByAccessTokenV2(ctx context.Context, accessToken string) (*UserClaims, error) {
 	claims, err := ParseAccessTokenV2(accessToken, []byte(a.secret))
 	if err != nil {
 		return nil, errors.Wrap(err, "invalid access token")
@@ -49,24 +50,29 @@ func (a *Authenticator) AuthenticateByAccessTokenV2(accessToken string) (*UserCl
 		return nil, errors.Wrap(err, "invalid user ID in token")
 	}
 
-	return &UserClaims{
-		UserID:   userID,
-		Username: claims.Username,
-		Role:     claims.Role,
-		Status:   claims.Status,
-	}, nil
+	user, err := a.store.GetUser(ctx, &store.FindUser{ID: &userID})
+	if err != nil {
+		return nil, errors.Wrap(err, "load token owner")
+	}
+	if user == nil || user.RowStatus == store.Archived || !hmac.Equal([]byte(claims.AuthHash), []byte(accessTokenAuthHash(userID, user.PasswordHash, []byte(a.secret)))) {
+		return nil, errors.New("access token no longer valid")
+	}
+	return &UserClaims{UserID: user.ID, Username: user.Username, Role: string(user.Role), Status: string(user.RowStatus)}, nil
 }
+
+// ErrInvalidSession indicates absent or unusable credentials, distinct from storage failures.
+var ErrInvalidSession = errors.New("invalid session")
 
 // AuthenticateByRefreshToken validates a refresh token against the database.
 func (a *Authenticator) AuthenticateByRefreshToken(ctx context.Context, refreshToken string) (*store.User, string, error) {
 	claims, err := ParseRefreshToken(refreshToken, []byte(a.secret))
 	if err != nil {
-		return nil, "", errors.Wrap(err, "invalid refresh token")
+		return nil, "", errors.Wrap(ErrInvalidSession, "invalid refresh token")
 	}
 
 	userID, err := util.ConvertStringToInt32(claims.Subject)
 	if err != nil {
-		return nil, "", errors.Wrap(err, "invalid user ID in token")
+		return nil, "", errors.Wrap(ErrInvalidSession, "invalid user ID in token")
 	}
 
 	// Check token exists in database (revocation check)
@@ -75,12 +81,12 @@ func (a *Authenticator) AuthenticateByRefreshToken(ctx context.Context, refreshT
 		return nil, "", errors.Wrap(err, "failed to get refresh token")
 	}
 	if token == nil {
-		return nil, "", errors.New("refresh token revoked")
+		return nil, "", errors.Wrap(ErrInvalidSession, "refresh token revoked")
 	}
 
 	// Check token not expired
 	if token.ExpiresAt != nil && token.ExpiresAt.AsTime().Before(time.Now()) {
-		return nil, "", errors.New("refresh token expired")
+		return nil, "", errors.Wrap(ErrInvalidSession, "refresh token expired")
 	}
 
 	// Get user
@@ -89,10 +95,10 @@ func (a *Authenticator) AuthenticateByRefreshToken(ctx context.Context, refreshT
 		return nil, "", errors.Wrap(err, "failed to get user")
 	}
 	if user == nil {
-		return nil, "", errors.New("user not found")
+		return nil, "", errors.Wrap(ErrInvalidSession, "user not found")
 	}
 	if user.RowStatus == store.Archived {
-		return nil, "", errors.New("user is archived")
+		return nil, "", errors.Wrap(ErrInvalidSession, "user is archived")
 	}
 
 	return user, claims.TokenID, nil
@@ -126,7 +132,7 @@ func (a *Authenticator) AuthenticateByPAT(ctx context.Context, token string) (*s
 // AuthResult contains the result of an authentication attempt.
 type AuthResult struct {
 	User        *store.User // Set for PAT authentication
-	Claims      *UserClaims // Set for Access Token V2 (stateless)
+	Claims      *UserClaims // Set for Access Token V2
 	AccessToken string      // Non-empty if authenticated via JWT
 }
 
@@ -139,7 +145,7 @@ func (a *Authenticator) AuthenticateToUser(ctx context.Context, authHeader, cook
 		token := ExtractBearerToken(authHeader)
 		if token != "" {
 			if !strings.HasPrefix(token, PersonalAccessTokenPrefix) {
-				claims, err := a.AuthenticateByAccessTokenV2(token)
+				claims, err := a.AuthenticateByAccessTokenV2(ctx, token)
 				if err == nil && claims != nil {
 					return a.store.GetUser(ctx, &store.FindUser{ID: &claims.UserID})
 				}
@@ -170,9 +176,9 @@ func (a *Authenticator) AuthenticateToUser(ctx context.Context, authHeader, cook
 func (a *Authenticator) Authenticate(ctx context.Context, authHeader string) *AuthResult {
 	token := ExtractBearerToken(authHeader)
 
-	// Try Access Token V2 (stateless)
+	// Try Access Token V2
 	if token != "" && !strings.HasPrefix(token, PersonalAccessTokenPrefix) {
-		claims, err := a.AuthenticateByAccessTokenV2(token)
+		claims, err := a.AuthenticateByAccessTokenV2(ctx, token)
 		if err == nil && claims != nil {
 			return &AuthResult{
 				Claims:      claims,

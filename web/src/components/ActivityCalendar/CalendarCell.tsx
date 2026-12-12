@@ -61,7 +61,11 @@ export const CalendarCell = memo((props: CalendarCellProps) => {
   const ariaLabel = day.isSelected ? `${tooltipText} (selected)` : tooltipText;
 
   if (!day.isCurrentMonth) {
-    return <div className={cn(baseClasses, "text-muted-foreground/30 bg-transparent border-transparent cursor-default shadow-none")}>{day.label}</div>;
+    return (
+      <div className={cn(baseClasses, "text-muted-foreground/30 bg-transparent border-transparent cursor-default shadow-none")}>
+        {day.label}
+      </div>
+    );
   }
 
   const intensityClass = getCellIntensityClass(day, maxCount);
@@ -106,7 +110,3 @@ export const CalendarCell = memo((props: CalendarCellProps) => {
 });
 
 CalendarCell.displayName = "CalendarCell";
-
-
-
-

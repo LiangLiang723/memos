@@ -176,10 +176,11 @@ func (s *MCPService) handleGetAttachment(ctx context.Context, req mcp.CallToolRe
 			if err != nil {
 				return mcp.NewToolResultError(fmt.Sprintf("failed to get linked memo: %v", err)), nil
 			}
-			if memo != nil {
-				if err := checkMemoAccess(memo, userID); err != nil {
-					return mcp.NewToolResultError(err.Error()), nil
-				}
+			if memo == nil {
+				return mcp.NewToolResultError("permission denied"), nil
+			}
+			if err := checkMemoAccess(memo, userID); err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
 			}
 		} else {
 			return mcp.NewToolResultError("permission denied"), nil
@@ -252,10 +253,13 @@ func (s *MCPService) handleLinkAttachmentToMemo(ctx context.Context, req mcp.Cal
 		return mcp.NewToolResultError("memo not found"), nil
 	}
 
-	if err := s.store.UpdateAttachment(ctx, &store.UpdateAttachment{
-		ID:     attachment.ID,
-		MemoID: &memo.ID,
-	}); err != nil {
+	if memo.CreatorID != userID {
+		return mcp.NewToolResultError("permission denied"), nil
+	}
+	if attachment.MemoID != nil {
+		return mcp.NewToolResultError("attachment already linked"), nil
+	}
+	if err := s.store.ReplaceMemoAttachments(ctx, memo.ID, []*store.Attachment{attachment}, nil); err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("failed to link attachment: %v", err)), nil
 	}
 

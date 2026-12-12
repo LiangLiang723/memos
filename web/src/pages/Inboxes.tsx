@@ -120,4 +120,3 @@ const Inboxes = () => {
 };
 
 export default Inboxes;
-

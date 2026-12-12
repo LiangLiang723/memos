@@ -20,8 +20,8 @@ export const getMapSettingWithDefaults = (
 
   return create(InstanceSetting_MemoRelatedSetting_MapSettingSchema, {
     provider: resolvedProvider,
-    amapApiKey: mapSetting?.amapApiKey ?? "",
-    amapSecurityKey: mapSetting?.amapSecurityKey ?? "",
+    hasAmapApiKey: mapSetting?.hasAmapApiKey ?? false,
+    hasAmapSecurityKey: mapSetting?.hasAmapSecurityKey ?? false,
   });
 };
 

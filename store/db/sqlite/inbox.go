@@ -26,6 +26,17 @@ func (d *DB) CreateInbox(ctx context.Context, create *store.Inbox) (*store.Inbox
 	placeholder := []string{"?", "?", "?", "?"}
 	args := []any{create.SenderID, create.ReceiverID, create.Status, messageString}
 
+	// Keep the legacy pointer and the upstream payload in the same insert.
+	// Older readers ignore memoComment and newer ones ignore activityId.
+	if id := create.Message.GetActivityId(); id > 0 && create.Message.GetType() == storepb.InboxMessage_MEMO_COMMENT {
+		placeholder[3] = `COALESCE((
+			SELECT json_insert(?, '$.memoComment', json_extract(payload, '$.memoComment'))
+			FROM activity WHERE id = ? AND creator_id = ? AND type = 'MEMO_COMMENT'
+			  AND json_type(payload, '$.memoComment') = 'object'
+		), ?)`
+		args = append(args, id, create.SenderID, messageString)
+	}
+
 	stmt := "INSERT INTO `inbox` (" + strings.Join(fields, ", ") + ") VALUES (" + strings.Join(placeholder, ", ") + ") RETURNING `id`, `created_ts`"
 	if err := d.db.QueryRowContext(ctx, stmt, args...).Scan(
 		&create.ID,

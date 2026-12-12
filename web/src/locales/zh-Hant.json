@@ -14,6 +14,18 @@
     "sign-in-tip": "已經有帳戶了嗎？",
     "sign-up-tip": "還沒有帳戶嗎？"
   },
+  "calendarView": {
+    "month": "切換月份",
+    "prev": "上個月",
+    "next": "下個月",
+    "entries": "{{count}} 筆",
+    "summary": "本月記錄 {{days}} 天 · {{total}} 筆",
+    "updated": "按更新時間",
+    "created": "按建立時間",
+    "retry": "載入失敗，點擊重試",
+    "write": "寫一筆",
+    "empty": "這一天還沒有記錄。"
+  },
   "common": {
     "about": "關於",
     "add": "新增",
@@ -119,6 +131,10 @@
     "wed": "三"
   },
   "editor": {
+    "upload-pause": "暫停",
+    "upload-resume": "繼續",
+    "upload-retry": "重試",
+    "upload-failed": "上傳失敗，可繼續上傳。",
     "add-your-comment-here": "在這裡添加您的評論...",
     "any-thoughts": "任何想法...",
     "exit-focus-mode": "退出專注模式",
@@ -252,6 +268,20 @@
     "go-to-home": "回到首頁"
   },
   "setting": {
+    "export": "資料匯出",
+    "export-section": {
+      "description": "匯出所選使用者的筆記、封存、評論和關聯附件，包含 Markdown、JSON 和校驗值。",
+      "account": "選擇使用者",
+      "privacy": "包含私密內容和位置資訊，請妥善保管。不含未關聯附件、其他使用者的內容和實例設定。",
+      "download": "下載 ZIP",
+      "preparing": "正在準備檔案…",
+      "saving": "正在儲存檔案…",
+      "done": "已完成匯出，請檢查下載檔案。",
+      "busy": "已有匯出工作，請稍後重試。",
+      "failed": "匯出失敗，請檢查附件、磁碟空間和登入狀態。"
+    },
+    "secret-retained": "已設定，留空保留原密鑰",
+    "clear-map-secret": "清除高德簽名密鑰",
     "access-token-section": {
       "access-token-copied-to-clipboard": "存取令牌已複製到剪貼簿",
       "access-token-deleted": "存取令牌 `{{description}}` 已刪除",
@@ -308,7 +338,7 @@
       "delete-member": "刪除使用者",
       "delete-success": "{{username}} 刪除成功",
       "delete-warning": "您確定要刪除 {{username}} 嗎？",
-      "delete-warning-description": "此操作無法恢復。",
+      "delete-warning-description": "這會永久刪除該成員的帳號、筆記、評論和附件。請先匯出要保留的資料。",
       "restore-success": "{{username}} 恢復成功",
       "user": "使用者"
     },

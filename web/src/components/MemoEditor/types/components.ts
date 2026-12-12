@@ -7,6 +7,7 @@ import type { LocationState } from "./insert-menu";
 export interface MemoEditorProps {
   className?: string;
   cacheKey?: string;
+  initialDate?: Date;
   placeholder?: string;
   /** Existing memo to edit. When provided, the editor initializes from it without fetching. */
   memo?: Memo;

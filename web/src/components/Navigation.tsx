@@ -1,4 +1,4 @@
-import { BellIcon, EarthIcon, LibraryIcon, MapIcon, PaperclipIcon, UserCircleIcon } from "lucide-react";
+import { BellIcon, CalendarDaysIcon, EarthIcon, LibraryIcon, MapIcon, PaperclipIcon, UserCircleIcon } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import useCurrentUser from "@/hooks/useCurrentUser";
@@ -46,6 +46,12 @@ const Navigation = (props: Props) => {
     title: t("common.attachments"),
     icon: <PaperclipIcon className="w-5 h-auto shrink-0 md:w-6" />,
   };
+  const calendarNavLink: NavLinkItem = {
+    id: "header-calendar",
+    path: Routes.CALENDAR,
+    title: t("common.calendar"),
+    icon: <CalendarDaysIcon className="w-5 h-auto shrink-0 md:w-6" />,
+  };
   const mapNavLink: NavLinkItem = {
     id: "header-map",
     path: Routes.MAP,
@@ -76,7 +82,7 @@ const Navigation = (props: Props) => {
   };
 
   const navLinks: NavLinkItem[] = currentUser
-    ? [homeNavLink, exploreNavLink, attachmentsNavLink, mapNavLink, inboxNavLink]
+    ? [homeNavLink, exploreNavLink, calendarNavLink, attachmentsNavLink, mapNavLink, inboxNavLink]
     : [exploreNavLink, signInNavLink];
 
   return (

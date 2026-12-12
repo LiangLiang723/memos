@@ -3,8 +3,6 @@ package httpgetter
 import (
 	"errors"
 	"io"
-	"net/http"
-	"net/url"
 	"strings"
 )
 
@@ -14,11 +12,11 @@ type Image struct {
 }
 
 func GetImage(urlStr string) (*Image, error) {
-	if _, err := url.Parse(urlStr); err != nil {
+	if err := validateURL(urlStr); err != nil {
 		return nil, err
 	}
 
-	response, err := http.Get(urlStr)
+	response, err := httpClient.Get(urlStr)
 	if err != nil {
 		return nil, err
 	}
@@ -32,7 +30,11 @@ func GetImage(urlStr string) (*Image, error) {
 		return nil, errors.New("wrong image mediatype")
 	}
 
-	bodyBytes, err := io.ReadAll(response.Body)
+	const maxBytes = 16 << 20
+	bodyBytes, err := io.ReadAll(io.LimitReader(response.Body, maxBytes+1))
+	if len(bodyBytes) > maxBytes {
+		return nil, errors.New("image exceeds preview size limit")
+	}
 	if err != nil {
 		return nil, err
 	}

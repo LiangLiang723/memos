@@ -23,6 +23,14 @@ service InstanceService {
     option (google.api.method_signature) = "name";
   }
 
+  // Look up nearby places using the configured AMap web service.
+  rpc LookupLocation(LookupLocationRequest) returns (LookupLocationResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/instance:lookupLocation"
+      body: "*"
+    };
+  }
+
   // Updates an instance setting.
   rpc UpdateInstanceSetting(UpdateInstanceSettingRequest) returns (InstanceSetting) {
     option (google.api.http) = {
@@ -168,11 +176,12 @@ message InstanceSetting {
     // Reference: https://developers.cloudflare.com/r2/examples/aws/aws-sdk-go/
     message S3Config {
       string access_key_id = 1;
-      string access_key_secret = 2;
+      string access_key_secret = 2 [(google.api.field_behavior) = INPUT_ONLY];
       string endpoint = 3;
       string region = 4;
       string bucket = 5;
       bool use_path_style = 6;
+      bool has_access_key_secret = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
     }
     // The S3 config.
     S3Config s3_config = 4;
@@ -205,9 +214,12 @@ message InstanceSetting {
       // provider is the selected map provider.
       MapProvider provider = 1;
       // amap_api_key is the key for AMap web service APIs.
-      string amap_api_key = 2;
+      string amap_api_key = 2 [(google.api.field_behavior) = INPUT_ONLY];
       // amap_security_key is the optional security key for AMap integrations.
-      string amap_security_key = 3;
+      string amap_security_key = 3 [(google.api.field_behavior) = INPUT_ONLY];
+      bool has_amap_api_key = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+      bool has_amap_security_key = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+      bool clear_amap_security_key = 6 [(google.api.field_behavior) = INPUT_ONLY];
     }
   }
 }
@@ -288,4 +300,26 @@ message VacuumDatabaseRequest {}
 message VacuumDatabaseResponse {
   // Human-readable status detail.
   string message = 1;
+}
+
+// Coordinates use GCJ-02, as expected by the provider.
+message LookupLocationRequest {
+  double latitude = 1;
+  double longitude = 2;
+  int32 radius = 3;
+  bool nearby = 4;
+}
+
+message LookupLocationResponse {
+  message Place {
+    string name = 1;
+    string type = 2;
+    string distance = 3;
+  }
+  repeated Place places = 1;
+  string formatted_address = 2;
+  string city = 3;
+  string district = 4;
+  string township = 5;
+  string neighborhood = 6;
 }

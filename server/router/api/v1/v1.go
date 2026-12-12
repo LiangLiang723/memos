@@ -2,17 +2,20 @@ package v1
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"sync"
 
 	"connectrpc.com/connect"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
+	"golang.org/x/sync/semaphore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"golang.org/x/sync/semaphore"
 
 	"github.com/usememos/memos/internal/profile"
+	"github.com/usememos/memos/internal/ratelimit"
 	"github.com/usememos/memos/plugin/markdown"
 	v1pb "github.com/usememos/memos/proto/gen/api/v1"
 	"github.com/usememos/memos/server/auth"
@@ -29,11 +32,16 @@ type APIV1Service struct {
 	v1pb.UnimplementedActivityServiceServer
 	v1pb.UnimplementedIdentityProviderServiceServer
 
-	Secret          string
-	Profile         *profile.Profile
-	Store           *store.Store
-	MarkdownService markdown.Service
-	SSEHub          *SSEHub
+	limits            ratelimit.Limiter
+	sessionMu         sync.Mutex // serialize refresh rotation and password resets
+	accountMu         sync.Mutex // protect first/last administrator transitions
+	migrationMu       sync.Mutex
+	attachmentUploads uploadSessions[attachmentUploadState]
+	Secret            string
+	Profile           *profile.Profile
+	Store             *store.Store
+	MarkdownService   markdown.Service
+	SSEHub            *SSEHub
 
 	// thumbnailSemaphore limits concurrent thumbnail generation to prevent memory exhaustion
 	thumbnailSemaphore *semaphore.Weighted
@@ -44,6 +52,7 @@ func NewAPIV1Service(secret string, profile *profile.Profile, store *store.Store
 		markdown.WithTagExtension(),
 	)
 	return &APIV1Service{
+		limits:             ratelimit.NewMemoryLimiter(ratelimit.DefaultPolicy()),
 		Secret:             secret,
 		Profile:            profile,
 		Store:              store,
@@ -158,7 +167,7 @@ func (s *APIV1Service) RegisterGateway(ctx context.Context, echoServer *echo.Ech
 
 		return c.JSON(http.StatusOK, map[string]bool{"ok": true})
 	})
-	handler := echo.WrapHandler(gwMux)
+	handler := echo.WrapHandler(prepareAPIRequest(gwMux))
 
 	gwGroup.Any("/api/v1/*", handler)
 	gwGroup.Any("/file/*", handler)
@@ -177,15 +186,43 @@ func (s *APIV1Service) RegisterGateway(ctx context.Context, echoServer *echo.Ech
 
 	// Wrap with CORS for browser access
 	corsHandler := middleware.CORSWithConfig(middleware.CORSConfig{
-		UnsafeAllowOriginFunc: func(_ *echo.Context, origin string) (string, bool, error) {
-			return origin, true, nil
-		},
-		AllowMethods:     []string{http.MethodGet, http.MethodPost, http.MethodOptions},
-		AllowHeaders:     []string{"*"},
-		AllowCredentials: true,
+		AllowOrigins: []string{"*"},
+		AllowMethods: []string{http.MethodGet, http.MethodPost, http.MethodOptions},
+		AllowHeaders: []string{"*"},
 	})
 	connectGroup := echoServer.Group("", corsHandler)
-	connectGroup.Any("/memos.api.v1.*", echo.WrapHandler(connectMux))
+	connectGroup.Any("/memos.api.v1.*", echo.WrapHandler(prepareAPIRequest(connectMux)))
 
+	return nil
+}
+
+type apiPeer struct{}
+
+func requestPeer(ctx context.Context) string {
+	if peer, ok := ctx.Value(apiPeer{}).(string); ok {
+		return peer
+	}
+	return ""
+}
+
+// Bound upload bodies before decoding, and use the transport peer for IP quotas.
+// Client-provided forwarding headers are not an authentication boundary.
+func prepareAPIRequest(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/attachments:upload" || r.URL.Path == "/memos.api.v1.AttachmentService/UploadAttachment" {
+			r.Body = http.MaxBytesReader(w, r.Body, uploadRequestLimit)
+		}
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			host = r.RemoteAddr
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), apiPeer{}, host)))
+	})
+}
+
+func (s *APIV1Service) charge(scope ratelimit.Scope, key string) error {
+	if s.limits != nil && !s.limits.Consume(scope, key, 1).Allowed {
+		return status.Errorf(codes.ResourceExhausted, "too many requests, try again later")
+	}
 	return nil
 }

@@ -32,13 +32,14 @@ func TestAuthenticatorAccessTokenV2(t *testing.T) {
 			user.Username,
 			string(user.Role),
 			string(user.RowStatus),
+			user.PasswordHash,
 			[]byte(ts.Secret),
 		)
 		require.NoError(t, err)
 
 		// Authenticate
 		authenticator := auth.NewAuthenticator(ts.Store, ts.Secret)
-		claims, err := authenticator.AuthenticateByAccessTokenV2(token)
+		claims, err := authenticator.AuthenticateByAccessTokenV2(ctx, token)
 		require.NoError(t, err)
 		assert.NotNil(t, claims)
 		assert.Equal(t, user.ID, claims.UserID)
@@ -52,7 +53,7 @@ func TestAuthenticatorAccessTokenV2(t *testing.T) {
 		defer ts.Cleanup()
 
 		authenticator := auth.NewAuthenticator(ts.Store, ts.Secret)
-		_, err := authenticator.AuthenticateByAccessTokenV2("invalid-token")
+		_, err := authenticator.AuthenticateByAccessTokenV2(ctx, "invalid-token")
 		assert.Error(t, err)
 	})
 
@@ -69,13 +70,14 @@ func TestAuthenticatorAccessTokenV2(t *testing.T) {
 			user.Username,
 			string(user.Role),
 			string(user.RowStatus),
+			user.PasswordHash,
 			[]byte("secret-1"),
 		)
 		require.NoError(t, err)
 
 		// Try to authenticate with different secret
 		authenticator := auth.NewAuthenticator(ts.Store, "secret-2")
-		_, err = authenticator.AuthenticateByAccessTokenV2(token)
+		_, err = authenticator.AuthenticateByAccessTokenV2(ctx, token)
 		assert.Error(t, err)
 	})
 }

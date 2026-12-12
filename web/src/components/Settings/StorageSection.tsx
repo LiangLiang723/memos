@@ -34,7 +34,7 @@ const ATTACHMENT_MIGRATION_BATCH_SIZE = 10;
 
 const StorageSection = () => {
   const t = useTranslate();
-  const { storageSetting: originalSetting, updateSetting, fetchSetting } = useInstance();
+  const { storageSetting: originalSetting, updateSetting } = useInstance();
   const [instanceStorageSetting, setInstanceStorageSetting] = useState<InstanceSetting_StorageSetting>(originalSetting);
   const [isMigratingAttachments, setIsMigratingAttachments] = useState(false);
   const [isVacuumingDatabase, setIsVacuumingDatabase] = useState(false);
@@ -94,8 +94,8 @@ const StorageSection = () => {
       }
     } else if (instanceStorageSetting.storageType === InstanceSetting_StorageSetting_StorageType.S3) {
       if (
-        instanceStorageSetting.s3Config?.accessKeyId.length === 0 ||
-        instanceStorageSetting.s3Config?.accessKeySecret.length === 0 ||
+        !instanceStorageSetting.s3Config?.accessKeyId ||
+        (!instanceStorageSetting.s3Config?.accessKeySecret && !instanceStorageSetting.s3Config?.hasAccessKeySecret) ||
         instanceStorageSetting.s3Config?.endpoint.length === 0 ||
         instanceStorageSetting.s3Config?.region.length === 0 ||
         instanceStorageSetting.s3Config?.bucket.length === 0
@@ -129,6 +129,7 @@ const StorageSection = () => {
   const handlePartialS3ConfigChanged = async (s3Config: Partial<InstanceSetting_StorageSetting_S3Config>) => {
     const existingS3Config = instanceStorageSetting.s3Config;
     const s3ConfigInit = {
+      hasAccessKeySecret: existingS3Config?.hasAccessKeySecret ?? false,
       accessKeyId: existingS3Config?.accessKeyId ?? "",
       accessKeySecret: existingS3Config?.accessKeySecret ?? "",
       endpoint: existingS3Config?.endpoint ?? "",
@@ -191,7 +192,6 @@ const StorageSection = () => {
           },
         }),
       );
-      await fetchSetting(InstanceSetting_Key.STORAGE);
       toast.success("Updated");
     } catch (error: unknown) {
       handleError(error, toast.error, {
@@ -246,7 +246,6 @@ const StorageSection = () => {
             },
           }),
         );
-        await fetchSetting(InstanceSetting_Key.STORAGE);
       }
 
       let total = 0;
@@ -392,6 +391,8 @@ const StorageSection = () => {
             <Input
               className="w-64"
               type="password"
+              autoComplete="new-password"
+              placeholder={instanceStorageSetting.s3Config?.hasAccessKeySecret ? t("setting.secret-retained") : undefined}
               value={instanceStorageSetting.s3Config?.accessKeySecret}
               onChange={handleS3ConfigAccessKeySecretChanged}
             />

@@ -23,6 +23,15 @@ func (s *ConnectServiceHandler) GetInstanceProfile(ctx context.Context, req *con
 	return connect.NewResponse(resp), nil
 }
 
+// LookupLocation delegates authenticated Connect requests to the v1 service.
+func (s *ConnectServiceHandler) LookupLocation(ctx context.Context, req *connect.Request[v1pb.LookupLocationRequest]) (*connect.Response[v1pb.LookupLocationResponse], error) {
+	resp, err := s.APIV1Service.LookupLocation(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
 func (s *ConnectServiceHandler) GetInstanceSetting(ctx context.Context, req *connect.Request[v1pb.GetInstanceSettingRequest]) (*connect.Response[v1pb.InstanceSetting], error) {
 	resp, err := s.APIV1Service.GetInstanceSetting(ctx, req.Msg)
 	if err != nil {
@@ -381,6 +390,15 @@ func (s *ConnectServiceHandler) DeleteMemoReaction(ctx context.Context, req *con
 
 func (s *ConnectServiceHandler) CreateAttachment(ctx context.Context, req *connect.Request[v1pb.CreateAttachmentRequest]) (*connect.Response[v1pb.Attachment], error) {
 	resp, err := s.APIV1Service.CreateAttachment(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// UploadAttachment delegates authenticated Connect requests to the v1 service.
+func (s *ConnectServiceHandler) UploadAttachment(ctx context.Context, req *connect.Request[v1pb.UploadAttachmentRequest]) (*connect.Response[v1pb.UploadAttachmentResponse], error) {
+	resp, err := s.APIV1Service.UploadAttachment(ctx, req.Msg)
 	if err != nil {
 		return nil, convertGRPCError(err)
 	}

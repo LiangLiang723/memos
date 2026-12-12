@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronUpIcon, FileIcon, PaperclipIcon, XIcon, LoaderIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, FileIcon, LoaderIcon, PaperclipIcon, XIcon } from "lucide-react";
 import type { FC } from "react";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
@@ -119,7 +119,13 @@ const AttachmentItemCard: FC<{
   );
 };
 
-const AttachmentList: FC<AttachmentListProps> = ({ attachments, localFiles = [], onAttachmentsChange, onRemoveLocalFile, uploadProgress }) => {
+const AttachmentList: FC<AttachmentListProps> = ({
+  attachments,
+  localFiles = [],
+  onAttachmentsChange,
+  onRemoveLocalFile,
+  uploadProgress,
+}) => {
   if (attachments.length === 0 && localFiles.length === 0) {
     return null;
   }

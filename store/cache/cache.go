@@ -33,6 +33,7 @@ type Interface interface {
 
 // item represents a cached value with metadata.
 type item struct {
+	order      uint64
 	value      any
 	expiration time.Time
 	size       int // Approximate size in bytes
@@ -50,6 +51,10 @@ type Config struct {
 	MaxItems int
 
 	// OnEviction is called when an item is evicted from the cache.
+	// It runs synchronously in the goroutine performing the eviction, which may
+	// be the background cleanup goroutine. It must not call Close synchronously:
+	// Close waits for that goroutine to exit. To request closure from a callback,
+	// start Close in a separate goroutine and return without waiting for it.
 	OnEviction func(key string, value any)
 }
 
@@ -65,11 +70,13 @@ func DefaultConfig() Config {
 
 // Cache is a thread-safe in-memory cache with TTL and memory management.
 type Cache struct {
+	order      atomic.Uint64
 	itemCount  atomic.Int64 // Use atomic operations to track item count
-	data       sync.Map
+	data       sync.Map     // stores *item; pointer identity guards removals
 	config     Config
 	stopChan   chan struct{}
 	closedChan chan struct{}
+	closed     atomic.Bool
 }
 
 // New creates a new memory cache with the given configuration.
@@ -99,19 +106,30 @@ func (c *Cache) SetWithTTL(_ context.Context, key string, value any, ttl time.Du
 	// Estimate size of the item (very rough approximation).
 	size := estimateSize(value)
 
-	// Check if item already exists to avoid double counting.
-	if _, exists := c.data.Load(key); exists {
-		c.data.Delete(key)
-	} else {
-		// Only increment if this is a new key.
-		(&c.itemCount).Add(1)
-	}
-
-	c.data.Store(key, item{
+	entry := &item{
+		order:      c.order.Add(1),
 		value:      value,
 		expiration: time.Now().Add(ttl),
 		size:       size,
-	})
+	}
+
+	for {
+		if old, ok := c.data.Load(key); ok {
+			// Replacing an existing entry does not change the count.
+			if c.data.CompareAndSwap(key, old, entry) {
+				break
+			}
+			continue
+		}
+		// Count the new entry before it is published, so a concurrent removal
+		// cannot decrement a count that has not been incremented.
+		(&c.itemCount).Add(1)
+		if _, loaded := c.data.LoadOrStore(key, entry); !loaded {
+			break
+		}
+		// Another writer published the key first. Undo the reservation and retry.
+		(&c.itemCount).Add(-1)
+	}
 
 	// If we're over the max items, clean up old items.
 	if c.config.MaxItems > 0 && (&c.itemCount).Load() > int64(c.config.MaxItems) {
@@ -121,29 +139,37 @@ func (c *Cache) SetWithTTL(_ context.Context, key string, value any, ttl time.Du
 
 // Get retrieves a value from the cache.
 func (c *Cache) Get(_ context.Context, key string) (any, bool) {
-	value, ok := c.data.Load(key)
-	if !ok {
-		return nil, false
-	}
-
-	itm, ok := value.(item)
-	if !ok {
-		// If the value is not of type item, it means it was corrupted or not set correctly.
-		c.data.Delete(key)
-		return nil, false
-	}
-	if time.Now().After(itm.expiration) {
-		c.data.Delete(key)
-		(&c.itemCount).Add(-1)
-
-		if c.config.OnEviction != nil {
-			c.config.OnEviction(key, itm.value)
+	for {
+		value, ok := c.data.Load(key)
+		if !ok {
+			return nil, false
 		}
 
-		return nil, false
-	}
+		itm, ok := value.(*item)
+		if !ok {
+			// If the value is not of type *item, it means it was corrupted or not set correctly.
+			if _, loaded := c.data.LoadAndDelete(key); loaded {
+				(&c.itemCount).Add(-1)
+			}
+			return nil, false
+		}
+		if !time.Now().After(itm.expiration) {
+			return itm.value, true
+		}
 
-	return itm.value, true
+		// Only account for the removal if we removed the exact entry we
+		// observed. A concurrent Set may have already replaced it with a
+		// fresher entry, which must survive.
+		if c.data.CompareAndDelete(key, value) {
+			(&c.itemCount).Add(-1)
+
+			if c.config.OnEviction != nil {
+				c.config.OnEviction(key, itm.value)
+			}
+			return nil, false
+		}
+		// The expired entry was replaced while we looked at it; read the fresher one.
+	}
 }
 
 // Delete removes a value from the cache.
@@ -152,7 +178,7 @@ func (c *Cache) Delete(_ context.Context, key string) {
 		(&c.itemCount).Add(-1)
 
 		if c.config.OnEviction != nil {
-			if itm, ok := value.(item); ok {
+			if itm, ok := value.(*item); ok {
 				c.config.OnEviction(key, itm.value)
 			}
 		}
@@ -161,21 +187,23 @@ func (c *Cache) Delete(_ context.Context, key string) {
 
 // Clear removes all values from the cache.
 func (c *Cache) Clear(_ context.Context) {
-	count := 0
-	c.data.Range(func(key, value any) bool {
-		if c.config.OnEviction != nil {
-			itm, ok := value.(item)
-			if ok {
-				if keyStr, ok := key.(string); ok {
-					c.config.OnEviction(keyStr, itm.value)
+	c.data.Range(func(key, _ any) bool {
+		// Report the value that was removed: a concurrent Set may have replaced
+		// the one Range saw.
+		if removed, loaded := c.data.LoadAndDelete(key); loaded {
+			(&c.itemCount).Add(-1)
+
+			if c.config.OnEviction != nil {
+				itm, ok := removed.(*item)
+				if ok {
+					if keyStr, ok := key.(string); ok {
+						c.config.OnEviction(keyStr, itm.value)
+					}
 				}
 			}
 		}
-		c.data.Delete(key)
-		count++
 		return true
 	})
-	(&c.itemCount).Store(0)
 }
 
 // Size returns the number of items in the cache.
@@ -184,16 +212,14 @@ func (c *Cache) Size() int64 {
 }
 
 // Close stops the cache cleanup goroutine.
+// Every caller waits for cleanup to finish. Close must not be called
+// synchronously from OnEviction; see Config.OnEviction.
 func (c *Cache) Close() error {
-	select {
-	case <-c.stopChan:
-		// Already closed
-		return nil
-	default:
+	if c.closed.CompareAndSwap(false, true) {
 		close(c.stopChan)
-		<-c.closedChan // Wait for cleanup goroutine to exit
-		return nil
 	}
+	<-c.closedChan // Every caller waits for the cleanup goroutine to exit.
+	return nil
 }
 
 // cleanupLoop periodically cleans up expired items.
@@ -220,12 +246,16 @@ func (c *Cache) cleanup() {
 	count := 0
 
 	c.data.Range(func(key, value any) bool {
-		itm, ok := value.(item)
+		itm, ok := value.(*item)
 		if !ok {
 			return true
 		}
 		if time.Now().After(itm.expiration) {
-			c.data.Delete(key)
+			// CompareAndDelete so a concurrently re-set fresher entry is
+			// neither removed nor counted.
+			if !c.data.CompareAndDelete(key, value) {
+				return true
+			}
 			count++
 
 			if c.config.OnEviction != nil {
@@ -249,60 +279,72 @@ func (c *Cache) cleanup() {
 	}
 }
 
+// olderThan breaks equal expiry times by insertion order, including on coarse clocks.
+func (i *item) olderThan(other *item) bool {
+	return i.expiration.Before(other.expiration) || (i.expiration.Equal(other.expiration) && i.order < other.order)
+}
+
 // cleanupOldest removes the oldest items if we're over the max items.
+//
+// itemCount can transiently over-count while other writers hold reservations
+// for keys they have not published yet, so the decision to evict is based on
+// the entries actually in the map, counted during the same scan that picks
+// the eviction candidates.
 func (c *Cache) cleanupOldest() {
 	// Remove 20% of max items at once
 	threshold := max(c.config.MaxItems/5, 1)
 
-	currentCount := (&c.itemCount).Load()
-
-	// If we're not over the threshold, don't do anything
-	if currentCount <= int64(c.config.MaxItems) {
-		return
-	}
-
 	// Find the oldest items
 	type keyExpPair struct {
-		key        string
-		value      any
-		expiration time.Time
+		key   string
+		entry *item
 	}
 	candidates := make([]keyExpPair, 0, threshold)
-
+	published := int64(0)
 	c.data.Range(func(key, value any) bool {
-		itm, ok := value.(item)
+		itm, ok := value.(*item)
 		if !ok {
 			return true
 		}
+		published++
 		if keyStr, ok := key.(string); ok && len(candidates) < threshold {
-			candidates = append(candidates, keyExpPair{keyStr, itm.value, itm.expiration})
+			candidates = append(candidates, keyExpPair{keyStr, itm})
 			return true
 		}
 
 		// Find the newest item in candidates
 		newestIdx := 0
 		for i := 1; i < len(candidates); i++ {
-			if candidates[i].expiration.After(candidates[newestIdx].expiration) {
+			if candidates[newestIdx].entry.olderThan(candidates[i].entry) {
 				newestIdx = i
 			}
 		}
 
 		// Replace it if this item is older
-		if itm.expiration.Before(candidates[newestIdx].expiration) {
-			candidates[newestIdx] = keyExpPair{key.(string), itm.value, itm.expiration}
+		if itm.olderThan(candidates[newestIdx].entry) {
+			candidates[newestIdx] = keyExpPair{key.(string), itm}
 		}
 
 		return true
 	})
 
+	// Not actually over the limit: the counter was inflated by in-flight reservations.
+	if published <= int64(c.config.MaxItems) {
+		return
+	}
+
 	// Delete the oldest items
 	deletedCount := 0
 	for _, candidate := range candidates {
-		c.data.Delete(candidate.key)
+		// CompareAndDelete so an entry re-set or already removed since the
+		// scan is neither removed nor counted.
+		if !c.data.CompareAndDelete(candidate.key, candidate.entry) {
+			continue
+		}
 		deletedCount++
 
 		if c.config.OnEviction != nil {
-			c.config.OnEviction(candidate.key, candidate.value)
+			c.config.OnEviction(candidate.key, candidate.entry.value)
 		}
 	}
 

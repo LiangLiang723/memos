@@ -33,4 +33,3 @@ export const DEFAULT_CELL_SIZE = {
   borderRadius: "rounded-lg",
   gap: "gap-2",
 } as const;
-

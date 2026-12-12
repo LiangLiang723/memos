@@ -484,3 +484,39 @@ func convertUserSettingToRaw(userSetting *storepb.UserSetting) (*UserSetting, er
 	}
 	return raw, nil
 }
+
+// RotateUserRefreshToken replaces a session in one settings write.
+func (s *Store) RotateUserRefreshToken(ctx context.Context, userID int32, previous string, replacement *storepb.RefreshTokensUserSetting_RefreshToken) error {
+	tokens, err := s.GetUserRefreshTokens(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for i, t := range tokens {
+		if t.TokenId == previous {
+			updated := append([]*storepb.RefreshTokensUserSetting_RefreshToken(nil), tokens...)
+			updated[i] = replacement
+			return s.storeRefreshTokens(ctx, userID, updated)
+		}
+	}
+	return errors.New("refresh session not found")
+}
+
+// RevokeOtherRefreshTokens clears all sessions except the specified ID, if any.
+func (s *Store) RevokeOtherRefreshTokens(ctx context.Context, userID int32, keepID string) error {
+	tokens, err := s.GetUserRefreshTokens(ctx, userID)
+	if err != nil {
+		return err
+	}
+	var keep []*storepb.RefreshTokensUserSetting_RefreshToken
+	for _, t := range tokens {
+		if keepID != "" && t.TokenId == keepID {
+			keep = append(keep, t)
+		}
+	}
+	return s.storeRefreshTokens(ctx, userID, keep)
+}
+
+func (s *Store) storeRefreshTokens(ctx context.Context, userID int32, tokens []*storepb.RefreshTokensUserSetting_RefreshToken) error {
+	_, err := s.UpsertUserSetting(ctx, &storepb.UserSetting{UserId: userID, Key: storepb.UserSetting_REFRESH_TOKENS, Value: &storepb.UserSetting_RefreshTokens{RefreshTokens: &storepb.RefreshTokensUserSetting{RefreshTokens: tokens}}})
+	return err
+}

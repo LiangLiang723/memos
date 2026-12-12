@@ -17,7 +17,6 @@ import useMediaQuery from "@/hooks/useMediaQuery";
 import i18n from "@/i18n";
 import { handleError } from "@/lib/error";
 import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
-import { getAttachmentUrl } from "@/utils/attachment";
 import { useTranslate } from "@/utils/i18n";
 
 const PAGE_SIZE = 50;
@@ -52,23 +51,6 @@ interface AttachmentItemProps {
 }
 
 type AttachmentScope = "workspace" | "mine";
-
-const _isAttachmentUnavailable = async (attachment: Attachment): Promise<boolean> => {
-  if (attachment.externalLink) {
-    return false;
-  }
-
-  try {
-    const response = await fetch(getAttachmentUrl(attachment), {
-      method: "HEAD",
-      credentials: "include",
-    });
-
-    return response.status === 404 || response.status === 410;
-  } catch {
-    return false;
-  }
-};
 
 const AttachmentItem = ({ attachment }: AttachmentItemProps) => (
   <div className="w-full h-auto flex flex-col justify-start items-start">
@@ -248,8 +230,6 @@ const Attachments = () => {
                           </div>
                         );
                       })}
-
-
                     </div>
                     {nextPageToken && (
                       <div className="w-full flex flex-row justify-center items-center mt-4">
@@ -265,10 +245,8 @@ const Attachments = () => {
           </div>
         </div>
       </div>
-
     </section>
   );
 };
 
 export default Attachments;
-

@@ -30,6 +30,9 @@ func (s *APIV1Service) CreateIdentityProvider(ctx context.Context, request *v1pb
 		return nil, err
 	}
 
+	if request.GetIdentityProvider().GetType() != v1pb.IdentityProvider_OAUTH2 || request.GetIdentityProvider().GetConfig().GetOauth2Config().GetFieldMapping() == nil {
+		return nil, status.Errorf(codes.InvalidArgument, "missing OAuth configuration")
+	}
 	storeIdp := convertIdentityProviderToStore(request.IdentityProvider)
 	storeIdp.Uid = idpUID
 
@@ -50,16 +53,9 @@ func (s *APIV1Service) ListIdentityProviders(ctx context.Context, _ *v1pb.ListId
 		IdentityProviders: []*v1pb.IdentityProvider{},
 	}
 
-	// Default to lowest-privilege role, update later based on real role
-	currentUserRole := store.RoleUser
-	currentUser, err := s.fetchCurrentUser(ctx)
-	if err == nil && currentUser != nil {
-		currentUserRole = currentUser.Role
-	}
-
 	for _, identityProvider := range identityProviders {
 		identityProviderConverted := convertIdentityProviderFromStore(identityProvider)
-		response.IdentityProviders = append(response.IdentityProviders, redactIdentityProviderResponse(identityProviderConverted, currentUserRole))
+		response.IdentityProviders = append(response.IdentityProviders, identityProviderConverted)
 	}
 	return response, nil
 }
@@ -79,15 +75,8 @@ func (s *APIV1Service) GetIdentityProvider(ctx context.Context, request *v1pb.Ge
 		return nil, status.Errorf(codes.NotFound, "identity provider not found")
 	}
 
-	// Default to lowest-privilege role, update later based on real role
-	currentUserRole := store.RoleUser
-	currentUser, err := s.fetchCurrentUser(ctx)
-	if err == nil && currentUser != nil {
-		currentUserRole = currentUser.Role
-	}
-
 	identityProviderConverted := convertIdentityProviderFromStore(identityProvider)
-	return redactIdentityProviderResponse(identityProviderConverted, currentUserRole), nil
+	return identityProviderConverted, nil
 }
 
 func (s *APIV1Service) UpdateIdentityProvider(ctx context.Context, request *v1pb.UpdateIdentityProviderRequest) (*v1pb.IdentityProvider, error) {
@@ -106,7 +95,7 @@ func (s *APIV1Service) UpdateIdentityProvider(ctx context.Context, request *v1pb
 		return nil, status.Errorf(codes.InvalidArgument, "update_mask is required")
 	}
 
-	uid, err := ExtractIdentityProviderUIDFromName(request.IdentityProvider.Name)
+	uid, err := ExtractIdentityProviderUIDFromName(request.GetIdentityProvider().GetName())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid identity provider name: %v", err)
 	}
@@ -122,7 +111,7 @@ func (s *APIV1Service) UpdateIdentityProvider(ctx context.Context, request *v1pb
 
 	update := &store.UpdateIdentityProviderV1{
 		ID:   existing.Id,
-		Type: storepb.IdentityProvider_Type(storepb.IdentityProvider_Type_value[request.IdentityProvider.Type.String()]),
+		Type: existing.Type,
 	}
 	for _, field := range request.UpdateMask.Paths {
 		switch field {
@@ -131,7 +120,18 @@ func (s *APIV1Service) UpdateIdentityProvider(ctx context.Context, request *v1pb
 		case "identifier_filter":
 			update.IdentifierFilter = &request.IdentityProvider.IdentifierFilter
 		case "config":
-			update.Config = convertIdentityProviderConfigToStore(request.IdentityProvider.Type, request.IdentityProvider.Config)
+			cfg := request.IdentityProvider.Config.GetOauth2Config()
+			if existing.Type != storepb.IdentityProvider_OAUTH2 || cfg == nil || cfg.FieldMapping == nil {
+				return nil, status.Errorf(codes.InvalidArgument, "missing OAuth configuration")
+			}
+			update.Config = convertIdentityProviderConfigToStore(v1pb.IdentityProvider_OAUTH2, request.IdentityProvider.Config)
+			prev := existing.Config.GetOauth2Config()
+			if prev != nil && cfg.ClientSecret == "" {
+				if prev.ClientId != cfg.ClientId || prev.TokenUrl != cfg.TokenUrl || prev.AuthUrl != cfg.AuthUrl || prev.UserInfoUrl != cfg.UserInfoUrl {
+					return nil, status.Errorf(codes.InvalidArgument, "enter the client secret again when changing the provider connection")
+				}
+				update.Config.GetOauth2Config().ClientSecret = prev.ClientSecret
+			}
 		default:
 			// Ignore unsupported fields
 		}
@@ -188,12 +188,11 @@ func convertIdentityProviderFromStore(identityProvider *storepb.IdentityProvider
 		temp.Config = &v1pb.IdentityProviderConfig{
 			Config: &v1pb.IdentityProviderConfig_Oauth2Config{
 				Oauth2Config: &v1pb.OAuth2Config{
-					ClientId:     oauth2Config.ClientId,
-					ClientSecret: oauth2Config.ClientSecret,
-					AuthUrl:      oauth2Config.AuthUrl,
-					TokenUrl:     oauth2Config.TokenUrl,
-					UserInfoUrl:  oauth2Config.UserInfoUrl,
-					Scopes:       oauth2Config.Scopes,
+					ClientId:    oauth2Config.ClientId,
+					AuthUrl:     oauth2Config.AuthUrl,
+					TokenUrl:    oauth2Config.TokenUrl,
+					UserInfoUrl: oauth2Config.UserInfoUrl,
+					Scopes:      oauth2Config.Scopes,
 					FieldMapping: &v1pb.FieldMapping{
 						Identifier:  oauth2Config.FieldMapping.Identifier,
 						DisplayName: oauth2Config.FieldMapping.DisplayName,
@@ -240,14 +239,4 @@ func convertIdentityProviderConfigToStore(identityProviderType v1pb.IdentityProv
 		}
 	}
 	return nil
-}
-
-func redactIdentityProviderResponse(identityProvider *v1pb.IdentityProvider, userRole store.Role) *v1pb.IdentityProvider {
-	if userRole != store.RoleAdmin {
-		if identityProvider.Type == v1pb.IdentityProvider_OAUTH2 {
-			identityProvider.Config.GetOauth2Config().ClientSecret = ""
-		}
-	}
-
-	return identityProvider
 }

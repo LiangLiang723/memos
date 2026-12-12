@@ -24,6 +24,7 @@ function lazyWithReload<T extends React.ComponentType>(factory: () => Promise<{ 
 }
 
 const AdminSignIn = lazyWithReload(() => import("@/pages/AdminSignIn"));
+const CalendarPage = lazyWithReload(() => import("@/pages/Calendar"));
 const Archived = lazyWithReload(() => import("@/pages/Archived"));
 const AuthCallback = lazyWithReload(() => import("@/pages/AuthCallback"));
 const Explore = lazyWithReload(() => import("@/pages/Explore"));
@@ -73,6 +74,7 @@ const router = createBrowserRouter([
               { path: "u/:username", element: <UserProfile /> },
             ],
           },
+          { path: Routes.CALENDAR, element: <CalendarPage /> },
           { path: Routes.ATTACHMENTS, element: <Attachments /> },
           { path: Routes.INBOX, element: <Inboxes /> },
           { path: Routes.SETTING, element: <Setting /> },

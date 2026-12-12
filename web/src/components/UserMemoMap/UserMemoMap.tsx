@@ -6,8 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, Marker, useMap } from "react-leaflet";
 import MarkerClusterGroup from "react-leaflet-cluster";
 import MemoView from "@/components/MemoView/MemoView";
-import { defaultMarkerIcon, ThemedTileLayer } from "@/components/map/map-utils";
 import { getMapSettingWithDefaults, toProviderLocation } from "@/components/map/map-setting";
+import { defaultMarkerIcon, ThemedTileLayer } from "@/components/map/map-utils";
 import { useInstance } from "@/contexts/InstanceContext";
 import { useInfiniteMemos } from "@/hooks/useMemoQueries";
 import { cn } from "@/lib/utils";
@@ -48,7 +48,7 @@ const extractUserIdFromName = (name: string): string => {
 const INITIAL_VISIBLE_MEMO_COUNT = 23;
 const LOAD_MORE_MEMO_STEP = 9;
 
-const MapFitBounds = ({ memos, provider }: { memos: Memo[], provider: any }) => {
+const MapFitBounds = ({ memos, provider }: { memos: Memo[]; provider: Parameters<typeof toProviderLocation>[0] }) => {
   const map = useMap();
 
   useEffect(() => {
@@ -57,7 +57,9 @@ const MapFitBounds = ({ memos, provider }: { memos: Memo[], provider: any }) => 
     const validMemos = memos.filter((m) => m.location);
     if (validMemos.length === 0) return;
 
-    const bounds = L.latLngBounds(validMemos.map((memo) => toProviderLocation(provider, memo.location!.latitude, memo.location!.longitude)));
+    const bounds = L.latLngBounds(
+      validMemos.map((memo) => toProviderLocation(provider, memo.location!.latitude, memo.location!.longitude)),
+    );
     map.fitBounds(bounds, { padding: [50, 50] });
   }, [memos, map, provider]);
 
@@ -142,11 +144,11 @@ const UserMemoMap = ({ creator, filter, className }: Props) => {
   const remainingSelectedMemoCount = Math.max(selectedMemos.length - visibleMemoCount, 0);
 
   return (
-      <div className={cn("relative z-0 w-full h-full min-h-0 overflow-hidden", className)}>
+    <div className={cn("relative z-0 w-full h-full min-h-0 overflow-hidden", className)}>
       <div
         className={cn(
-            "absolute top-0 left-0 w-full rounded-xl overflow-hidden border border-border shadow-sm transition-all duration-300 ease-in-out z-0",
-            hasSelectedMemos ? "h-[42%]" : "h-full",
+          "absolute top-0 left-0 w-full rounded-xl overflow-hidden border border-border shadow-sm transition-all duration-300 ease-in-out z-0",
+          hasSelectedMemos ? "h-[42%]" : "h-full",
         )}
       >
         {memosWithLocation.length === 0 && (
@@ -196,57 +198,61 @@ const UserMemoMap = ({ creator, filter, className }: Props) => {
         </MapContainer>
       </div>
 
-        <div
-          ref={listScrollRef}
-          className={cn(
-            "absolute bottom-0 left-0 w-full rounded-xl border bg-background shadow-sm transition-all duration-300 ease-in-out overflow-y-auto whitespace-nowrap z-10",
-            hasSelectedMemos
-              ? "h-[calc(58%-0.75rem)] p-3 border-border opacity-100 translate-y-0"
-              : "h-0 p-0 border-transparent opacity-0 translate-y-4 pointer-events-none",
-            animateCard && "animate-in slide-in-from-bottom-2 fade-in-0",
-          )}
-        >
+      <div
+        ref={listScrollRef}
+        className={cn(
+          "absolute bottom-0 left-0 w-full rounded-xl border bg-background shadow-sm transition-all duration-300 ease-in-out overflow-y-auto whitespace-nowrap z-10",
+          hasSelectedMemos
+            ? "h-[calc(58%-0.75rem)] p-3 border-border opacity-100 translate-y-0"
+            : "h-0 p-0 border-transparent opacity-0 translate-y-4 pointer-events-none",
+          animateCard && "animate-in slide-in-from-bottom-2 fade-in-0",
+        )}
+      >
         {hasSelectedMemos && (
           <>
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="text-xs text-muted-foreground">
-              已显示 {visibleSelectedMemos.length} / {selectedMemos.length} 条
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="text-xs text-muted-foreground">
+                已显示 {visibleSelectedMemos.length} / {selectedMemos.length} 条
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMemoNames([])}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent"
+                  aria-label="Close selected memo"
+                  title="Close"
+                >
+                  <XIcon className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedMemoNames([])}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent"
-                aria-label="Close selected memo"
-                title="Close"
-              >
-                <XIcon className="h-4 w-4" />
-              </button>
+            <div className="space-y-3">
+              {visibleSelectedMemos.map((memo) => (
+                <MemoView
+                  key={`${memo.name}-${memo.displayTime}`}
+                  memo={memo}
+                  parentPage="/map"
+                  compact={false}
+                  className="mb-0 whitespace-normal"
+                />
+              ))}
             </div>
-          </div>
-          <div className="space-y-3">
-            {visibleSelectedMemos.map((memo) => (
-                <MemoView key={`${memo.name}-${memo.displayTime}`} memo={memo} parentPage="/map" compact={false} className="mb-0 whitespace-normal" />
-            ))}
-          </div>
-          {hasMoreSelectedMemos && (
+            {hasMoreSelectedMemos && (
               <div className="mt-3 flex justify-center whitespace-normal">
-              <button
-                type="button"
-                className="inline-flex items-center rounded-md border border-border px-3 py-1.5 text-sm text-foreground hover:bg-accent"
-                onClick={() => setVisibleMemoCount((previousCount) => previousCount + LOAD_MORE_MEMO_STEP)}
-              >
-                加载更多（剩余 {remainingSelectedMemoCount} 条）
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  className="inline-flex items-center rounded-md border border-border px-3 py-1.5 text-sm text-foreground hover:bg-accent"
+                  onClick={() => setVisibleMemoCount((previousCount) => previousCount + LOAD_MORE_MEMO_STEP)}
+                >
+                  加载更多（剩余 {remainingSelectedMemoCount} 条）
+                </button>
+              </div>
+            )}
           </>
-      )}
+        )}
       </div>
     </div>
   );
 };
 
 export default UserMemoMap;
-
-

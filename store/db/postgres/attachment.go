@@ -49,6 +49,14 @@ func (d *DB) ListAttachments(ctx context.Context, find *store.FindAttachment) ([
 	if v := find.CreatorID; v != nil {
 		where, args = append(where, "attachment.creator_id = "+placeholder(len(args)+1)), append(args, *v)
 	}
+	if v := find.ViewerID; v != nil {
+		viewer := placeholder(len(args) + 1)
+		where = append(where, "((memo.id IS NULL AND attachment.creator_id = "+viewer+") OR memo.creator_id = "+viewer+" OR memo.visibility IN ('PUBLIC', 'PROTECTED'))")
+		args = append(args, *v)
+	}
+	if v := find.Reference; v != nil {
+		where, args = append(where, "attachment.reference = "+placeholder(len(args)+1)), append(args, *v)
+	}
 	if v := find.Filename; v != nil {
 		where, args = append(where, "attachment.filename = "+placeholder(len(args)+1)), append(args, *v)
 	}
@@ -116,7 +124,7 @@ func (d *DB) ListAttachments(ctx context.Context, find *store.FindAttachment) ([
 		FROM attachment
 		LEFT JOIN memo ON attachment.memo_id = memo.id
 		WHERE %s
-		ORDER BY attachment.created_ts DESC
+		ORDER BY attachment.created_ts DESC, attachment.id DESC
 	`, strings.Join(fields, ", "), strings.Join(where, " AND "))
 	if find.Limit != nil {
 		query = fmt.Sprintf("%s LIMIT %d", query, *find.Limit)

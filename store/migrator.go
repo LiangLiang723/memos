@@ -185,6 +185,9 @@ func (s *Store) applyMigrations(ctx context.Context, currentSchemaVersion, targe
 				return errors.Wrapf(err, "failed to read migration file: %s", filePath)
 			}
 
+			if err := s.prepareSQLiteInboxMigration(ctx, tx, filePath); err != nil {
+				return errors.Wrap(err, "SQLite comment notifications could not be verified before dropping activity")
+			}
 			stmt := string(bytes)
 			if err := s.execute(ctx, tx, stmt); err != nil {
 				return errors.Wrapf(err, "failed to execute migration %s: %s", filePath, err)
@@ -204,6 +207,24 @@ func (s *Store) applyMigrations(ctx context.Context, currentSchemaVersion, targe
 		return errors.Wrap(err, "failed to update current schema version")
 	}
 
+	return nil
+}
+
+// prepareSQLiteInboxMigration guards the exact upstream transition. The two
+// unnumbered SQL files never advance the fork's schema or run during 0.27 use.
+func (s *Store) prepareSQLiteInboxMigration(ctx context.Context, tx *sql.Tx, filePath string) error {
+	if filePath != "migration/sqlite/0.27/03__drop_activity.sql" {
+		return nil
+	}
+	for _, name := range []string{"inbox_compat.sql", "inbox_finalize.sql"} {
+		stmt, err := migrationFS.ReadFile("migration/sqlite/" + name)
+		if err != nil {
+			return errors.Wrap(err, "read SQLite notification compatibility SQL")
+		}
+		if err := s.execute(ctx, tx, string(stmt)); err != nil {
+			return errors.Wrap(err, name)
+		}
+	}
 	return nil
 }
 

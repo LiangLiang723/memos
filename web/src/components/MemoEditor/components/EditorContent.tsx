@@ -1,4 +1,4 @@
-import { XIcon, LoaderIcon } from "lucide-react";
+import { LoaderIcon, XIcon } from "lucide-react";
 import { forwardRef } from "react";
 import Editor, { type EditorRefActions } from "../Editor";
 import { useBlobUrls, useDragAndDrop } from "../hooks";
@@ -101,15 +101,17 @@ export const EditorContent = forwardRef<EditorRefActions, EditorContentProps>(({
                   <img src={media.thumbnailUrl} alt={media.filename} className="w-full h-full object-cover" />
                 )}
                 {media.isLocal && (
-                  <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center z-10 transition-opacity">
-                    <LoaderIcon className="size-5 text-white animate-spin mb-1" />
-                    <span className="text-white text-xs font-medium">{state.ui.uploadProgress > 0 ? `${state.ui.uploadProgress}%` : "等待..."}</span>
+                  <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center z-10 pointer-events-none transition-opacity">
+                    {state.ui.isLoading.uploading && <LoaderIcon className="size-5 text-white animate-spin mb-1" />}
+                    <span className="text-white text-xs font-medium">
+                      {state.ui.uploadProgress > 0 ? `${state.ui.uploadProgress}%` : "等待..."}
+                    </span>
                   </div>
                 )}
                 <button
                   type="button"
                   onClick={() => handleRemoveMedia(media.id, media.isLocal)}
-                  className="absolute top-1 right-1 inline-flex items-center justify-center size-5 rounded-full bg-black/60 text-white opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
+                  className="absolute z-20 top-1 right-1 inline-flex items-center justify-center size-5 rounded-full bg-black/60 text-white opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
                   aria-label={media.category === "video" ? "移除视频" : "移除图片"}
                   title={media.category === "video" ? "移除视频" : "移除图片"}
                 >

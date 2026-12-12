@@ -23,6 +23,13 @@ import (
 //   - SQLite: new temp file per test
 //   - MySQL/PostgreSQL: new database per test in shared container
 func NewTestingStore(ctx context.Context, t *testing.T) *store.Store {
+	st, _ := NewTestingStoreWithProfile(ctx, t)
+	return st
+}
+
+// NewTestingStoreWithProfile also returns the isolated file paths used by the test driver.
+func NewTestingStoreWithProfile(ctx context.Context, t *testing.T) (*store.Store, *profile.Profile) {
+	t.Helper()
 	driver := getDriverFromEnv()
 	profile := getTestingProfileForDriver(t, driver)
 	dbDriver, err := db.NewDBDriver(profile)
@@ -32,9 +39,10 @@ func NewTestingStore(ctx context.Context, t *testing.T) *store.Store {
 
 	store := store.New(dbDriver, profile)
 	if err := store.Migrate(ctx); err != nil {
+		store.Close()
 		t.Fatalf("failed to migrate db: %v", err)
 	}
-	return store
+	return store, profile
 }
 
 // NewTestingStoreWithDSN creates a testing store connected to a specific DSN.

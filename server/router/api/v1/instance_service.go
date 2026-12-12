@@ -104,7 +104,64 @@ func (s *APIV1Service) UpdateInstanceSetting(ctx context.Context, request *v1pb.
 	// TODO: Apply update_mask if specified
 	_ = request.UpdateMask
 
+	if request.GetSetting() == nil {
+		return nil, status.Errorf(codes.InvalidArgument, "setting is required")
+	}
 	updateSetting := convertInstanceSettingToStore(request.Setting)
+	switch updateSetting.Key {
+	case storepb.InstanceSettingKey_STORAGE:
+		next := updateSetting.GetStorageSetting()
+		if next == nil || next.UploadSizeLimitMb < 0 || next.UploadSizeLimitMb > (1<<42) {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid storage setting")
+		}
+		previous, err := s.Store.GetInstanceStorageSetting(ctx)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "failed to read storage configuration")
+		}
+		if next.S3Config == nil && previous.S3Config != nil {
+			next.S3Config = previous.S3Config
+		}
+		if cfg := next.S3Config; cfg != nil && cfg.AccessKeySecret == "" && previous.S3Config != nil {
+			old := previous.S3Config
+			if cfg.Endpoint != old.Endpoint || cfg.AccessKeyId != old.AccessKeyId || cfg.Bucket != old.Bucket || cfg.Region != old.Region {
+				return nil, status.Errorf(codes.InvalidArgument, "enter the S3 secret again when changing the storage connection")
+			}
+			cfg.AccessKeySecret = old.AccessKeySecret
+		}
+		if next.StorageType == storepb.InstanceStorageSetting_S3 && (next.S3Config.GetAccessKeySecret() == "" || next.S3Config.GetAccessKeyId() == "") {
+			return nil, status.Errorf(codes.InvalidArgument, "S3 credentials are required")
+		}
+	case storepb.InstanceSettingKey_MEMO_RELATED:
+		next := updateSetting.GetMemoRelatedSetting()
+		if next == nil {
+			return nil, status.Errorf(codes.InvalidArgument, "missing memo settings")
+		}
+		previous, err := s.Store.GetInstanceMemoRelatedSetting(ctx)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "failed to read map configuration")
+		}
+		if next.MapSetting == nil {
+			next.MapSetting = previous.MapSetting
+		} else {
+			if next.MapSetting.AmapApiKey == "" {
+				next.MapSetting.AmapApiKey = previous.MapSetting.GetAmapApiKey()
+			}
+			if request.Setting.GetMemoRelatedSetting().GetMapSetting().GetClearAmapSecurityKey() {
+				next.MapSetting.AmapSecurityKey = ""
+			} else if next.MapSetting.AmapSecurityKey == "" {
+				next.MapSetting.AmapSecurityKey = previous.MapSetting.GetAmapSecurityKey()
+			}
+			if next.MapSetting.Provider == storepb.MapProvider_AMAP && next.MapSetting.AmapApiKey == "" {
+				return nil, status.Errorf(codes.InvalidArgument, "AMap API key is required")
+			}
+		}
+	case storepb.InstanceSettingKey_GENERAL:
+		if updateSetting.GetGeneralSetting() == nil {
+			return nil, status.Errorf(codes.InvalidArgument, "missing general settings")
+		}
+	default:
+		return nil, status.Errorf(codes.InvalidArgument, "unsupported setting")
+	}
 	instanceSetting, err := s.Store.UpsertInstanceSetting(ctx, updateSetting)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to upsert instance setting: %v", err)
@@ -115,6 +172,8 @@ func (s *APIV1Service) UpdateInstanceSetting(ctx context.Context, request *v1pb.
 
 // MigrateDatabaseAttachmentsToLocal migrates database-backed image attachments to local storage.
 func (s *APIV1Service) MigrateDatabaseAttachmentsToLocal(ctx context.Context, request *v1pb.MigrateDatabaseAttachmentsToLocalRequest) (*v1pb.MigrateDatabaseAttachmentsToLocalResponse, error) {
+	s.migrationMu.Lock()
+	defer s.migrationMu.Unlock()
 	user, err := s.fetchCurrentUser(ctx)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to get current user: %v", err)
@@ -172,6 +231,8 @@ func (s *APIV1Service) MigrateDatabaseAttachmentsToLocal(ctx context.Context, re
 
 // MigrateLocalAttachmentsToDatabase migrates local image attachments back to database storage.
 func (s *APIV1Service) MigrateLocalAttachmentsToDatabase(ctx context.Context, request *v1pb.MigrateLocalAttachmentsToDatabaseRequest) (*v1pb.MigrateLocalAttachmentsToDatabaseResponse, error) {
+	s.migrationMu.Lock()
+	defer s.migrationMu.Unlock()
 	user, err := s.fetchCurrentUser(ctx)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to get current user: %v", err)
@@ -224,6 +285,8 @@ func (s *APIV1Service) MigrateLocalAttachmentsToDatabase(ctx context.Context, re
 
 // MigrateLocalAttachmentsToTemplate reorganizes all local attachments using the current filepath template.
 func (s *APIV1Service) MigrateLocalAttachmentsToTemplate(ctx context.Context, request *v1pb.MigrateLocalAttachmentsToTemplateRequest) (*v1pb.MigrateLocalAttachmentsToTemplateResponse, error) {
+	s.migrationMu.Lock()
+	defer s.migrationMu.Unlock()
 	user, err := s.fetchCurrentUser(ctx)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to get current user: %v", err)
@@ -274,8 +337,10 @@ func (s *APIV1Service) MigrateLocalAttachmentsToTemplate(ctx context.Context, re
 		if attachment.Reference == "" {
 			return nil, status.Errorf(codes.FailedPrecondition, "attachment %s has no local file reference to reorganize", attachment.UID)
 		}
-		targetReference := buildMigrationAttachmentPath(instanceStorageSetting.FilepathTemplate, attachment)
-		if sameAttachmentPath(s.Profile.Data, attachment.Reference, targetReference) {
+		targetReference := attachmentPathForTemplate(instanceStorageSetting.FilepathTemplate, attachment)
+		// A UID suffix marks a collision resolved by a previous pass.
+		if sameAttachmentPath(s.Profile.Data, attachment.Reference, targetReference) ||
+			sameAttachmentPath(s.Profile.Data, attachment.Reference, collisionReference(targetReference, attachment.UID)) {
 			response.Skipped++
 			continue
 		}
@@ -326,38 +391,13 @@ func (s *APIV1Service) countAttachments(ctx context.Context, storageType storepb
 }
 
 func (s *APIV1Service) migrateDatabaseAttachmentToLocal(ctx context.Context, attachment *store.Attachment, filepathTemplate string) error {
-	internalPath := buildMigrationAttachmentPath(filepathTemplate, attachment)
+	internalPath := attachmentPathForTemplate(filepathTemplate, attachment)
 
-	osPath := filepath.FromSlash(internalPath)
-	if !filepath.IsAbs(osPath) {
-		osPath = filepath.Join(s.Profile.Data, osPath)
-	}
-
-	// If the target path already exists on disk (another attachment was already migrated
-	// to this path because both have the same filename), generate a unique path using
-	// a timestamp to prevent sharing a physical file between two records.
-	// Sharing a file causes data loss: deleting either attachment would remove the shared
-	// file, silently breaking the other attachment's reference.
-	if _, err := os.Stat(osPath); err == nil {
-		ext := filepath.Ext(attachment.Filename)
-		base := strings.TrimSuffix(attachment.Filename, ext)
-		uniqueFilename := base + "_" + time.Now().Format("20060102150405") + ext
-		lastSlash := strings.LastIndex(internalPath, "/")
-		if lastSlash >= 0 {
-			internalPath = internalPath[:lastSlash+1] + uniqueFilename
-		} else {
-			internalPath = uniqueFilename
-		}
-		osPath = filepath.FromSlash(internalPath)
-		if !filepath.IsAbs(osPath) {
-			osPath = filepath.Join(s.Profile.Data, osPath)
-		}
-	}
-
-	created, err := writeAttachmentBlobForMigration(osPath, attachment.Blob)
+	internalPath, err := writeLocalAttachment(s.Profile.Data, internalPath, attachment.UID, bytes.NewReader(attachment.Blob))
 	if err != nil {
 		return err
 	}
+	osPath := resolveAttachmentPath(s.Profile.Data, internalPath)
 
 	emptyBlob := []byte{}
 	localStorageType := storepb.AttachmentStorageType_LOCAL
@@ -371,47 +411,12 @@ func (s *APIV1Service) migrateDatabaseAttachmentToLocal(ctx context.Context, att
 		Reference:   &internalPath,
 		Payload:     emptyPayload,
 	}); err != nil {
-		if created {
-			if removeErr := os.Remove(osPath); removeErr != nil && !os.IsNotExist(removeErr) {
-				return errors.Wrapf(err, "failed to update attachment record and rollback local file: %v", removeErr)
-			}
+		if removeErr := os.Remove(osPath); removeErr != nil && !os.IsNotExist(removeErr) {
+			return errors.Wrapf(err, "failed to update attachment record and rollback local file: %v", removeErr)
 		}
 		return errors.Wrap(err, "failed to update attachment record")
 	}
 	return nil
-}
-
-func buildMigrationAttachmentPath(filepathTemplate string, attachment *store.Attachment) string {
-	internalPath := filepathTemplate
-	if !strings.Contains(internalPath, "{filename}") {
-		internalPath = filepath.Join(internalPath, "{filename}")
-	}
-	t := time.Unix(attachment.CreatedTs, 0)
-	internalPath = fileKeyPattern.ReplaceAllStringFunc(internalPath, func(s string) string {
-		switch s {
-		case "{filename}":
-			return attachment.Filename
-		case "{timestamp}":
-			return fmt.Sprintf("%d", t.Unix())
-		case "{year}":
-			return fmt.Sprintf("%d", t.Year())
-		case "{month}":
-			return fmt.Sprintf("%02d", t.Month())
-		case "{day}":
-			return fmt.Sprintf("%02d", t.Day())
-		case "{hour}":
-			return fmt.Sprintf("%02d", t.Hour())
-		case "{minute}":
-			return fmt.Sprintf("%02d", t.Minute())
-		case "{second}":
-			return fmt.Sprintf("%02d", t.Second())
-		case "{uuid}":
-			return attachment.UID
-		default:
-			return s
-		}
-	})
-	return filepath.ToSlash(internalPath)
 }
 
 func (s *APIV1Service) migrateLocalAttachmentToDatabase(ctx context.Context, attachment *store.Attachment) error {
@@ -442,7 +447,7 @@ func (s *APIV1Service) migrateLocalAttachmentToDatabase(ctx context.Context, att
 		return errors.Wrap(err, "failed to update attachment record")
 	}
 
-	if err := os.Remove(osPath); err != nil && !os.IsNotExist(err) {
+	if err := s.Store.RemoveUnreferencedLocalFile(ctx, attachment.Reference); err != nil {
 		if rollbackErr := s.rollbackLocalAttachmentMigration(ctx, attachment); rollbackErr != nil {
 			return errors.Wrapf(err, "failed to delete local file after database migration and rollback failed: %v", rollbackErr)
 		}
@@ -453,115 +458,67 @@ func (s *APIV1Service) migrateLocalAttachmentToDatabase(ctx context.Context, att
 
 func (s *APIV1Service) reorganizeLocalAttachment(ctx context.Context, attachment *store.Attachment, targetReference string) error {
 	sourcePath := resolveAttachmentPath(s.Profile.Data, attachment.Reference)
-	if sameAttachmentPath(s.Profile.Data, attachment.Reference, targetReference) {
-		return nil
+	input, err := os.Open(sourcePath)
+	if err != nil {
+		return describeLocalStorageError(err, "open source attachment")
 	}
-
-	availableTargetReference, err := chooseLocalAttachmentTarget(s.Profile.Data, targetReference, attachment)
+	targetReference, err = writeLocalAttachment(s.Profile.Data, targetReference, attachment.UID, input)
+	_ = input.Close()
 	if err != nil {
 		return err
 	}
-	targetReference = availableTargetReference
 	targetPath := resolveAttachmentPath(s.Profile.Data, targetReference)
-
-	renamed, err := moveLocalAttachmentFile(sourcePath, targetPath)
-	if err != nil {
-		return err
-	}
-
-	if err := s.Store.UpdateAttachment(ctx, &store.UpdateAttachment{
-		ID:        attachment.ID,
-		Reference: &targetReference,
-	}); err != nil {
-		if renamed {
-			if rollbackErr := os.Rename(targetPath, sourcePath); rollbackErr != nil {
-				return errors.Wrapf(err, "failed to update attachment reference and rollback file move: %v", rollbackErr)
-			}
-		} else if rollbackErr := os.Remove(targetPath); rollbackErr != nil && !os.IsNotExist(rollbackErr) {
-			return errors.Wrapf(err, "failed to update attachment reference and rollback copied file: %v", rollbackErr)
-		}
+	if err := s.Store.UpdateAttachment(ctx, &store.UpdateAttachment{ID: attachment.ID, Reference: &targetReference}); err != nil {
+		_ = os.Remove(targetPath)
 		return errors.Wrap(err, "failed to update attachment reference")
 	}
-
-	if renamed {
-		return nil
-	}
-	if err := os.Remove(sourcePath); err != nil && !os.IsNotExist(err) {
-		rollbackErr := s.Store.UpdateAttachment(ctx, &store.UpdateAttachment{
-			ID:        attachment.ID,
-			Reference: &attachment.Reference,
-		})
-		if rollbackErr != nil {
-			return errors.Wrapf(err, "failed to delete old attachment file and rollback reference: %v", rollbackErr)
+	if err := s.Store.RemoveUnreferencedLocalFile(ctx, attachment.Reference); err != nil {
+		if rollbackErr := s.Store.UpdateAttachment(ctx, &store.UpdateAttachment{ID: attachment.ID, Reference: &attachment.Reference}); rollbackErr != nil {
+			return errors.Wrapf(err, "failed to remove previous file and roll back reference: %v", rollbackErr)
 		}
-		if removeErr := os.Remove(targetPath); removeErr != nil && !os.IsNotExist(removeErr) {
-			return errors.Wrapf(err, "failed to delete old attachment file and clean up target file: %v", removeErr)
-		}
-		return describeLocalStorageError(err, "delete old attachment file")
+		_ = os.Remove(targetPath)
+		return err
 	}
 	return nil
 }
 
-func chooseLocalAttachmentTarget(dataDir, targetReference string, attachment *store.Attachment) (string, error) {
-	targetPath := resolveAttachmentPath(dataDir, targetReference)
-	if _, err := os.Stat(targetPath); os.IsNotExist(err) {
-		return targetReference, nil
-	} else if err != nil {
-		return "", describeLocalStorageError(err, "check target attachment file")
-	}
-
-	targetPathValue := filepath.FromSlash(targetReference)
-	targetFilename := filepath.Base(targetPathValue)
-	extension := filepath.Ext(targetFilename)
-	uniqueFilename := strings.TrimSuffix(targetFilename, extension) + "_" + attachment.UID + extension
-	uniquePath := filepath.Join(filepath.Dir(targetPathValue), uniqueFilename)
-	if _, err := os.Stat(uniquePath); err == nil {
-		return "", errors.Errorf("target file and collision-safe target file already exist: %s", targetPath)
-	} else if !os.IsNotExist(err) {
-		return "", describeLocalStorageError(err, "check collision-safe target attachment file")
-	}
-	return filepath.ToSlash(uniquePath), nil
+func collisionReference(ref, uid string) string {
+	ext := filepath.Ext(ref)
+	return strings.TrimSuffix(ref, ext) + "_" + uid + ext
 }
 
-func moveLocalAttachmentFile(sourcePath, targetPath string) (bool, error) {
-	if err := os.MkdirAll(filepath.Dir(targetPath), os.ModePerm); err != nil {
-		return false, describeLocalStorageError(err, "create target directory")
+// Reserve each target atomically, even on concurrent uploads with the same timestamp.
+func writeLocalAttachment(dir, ref, uid string, src io.Reader) (string, error) {
+	ref = filepath.ToSlash(filepath.Clean(ref))
+	if !filepath.IsAbs(ref) && !filepath.IsLocal(ref) {
+		return "", errors.New("invalid attachment path")
 	}
-	if _, err := os.Stat(targetPath); err == nil {
-		return false, errors.Errorf("target file already exists: %s", targetPath)
-	} else if !os.IsNotExist(err) {
-		return false, describeLocalStorageError(err, "check target file")
+	if err := os.MkdirAll(filepath.Dir(resolveAttachmentPath(dir, ref)), 0755); err != nil {
+		return "", describeLocalStorageError(err, "create target directory")
 	}
-
-	if err := os.Rename(sourcePath, targetPath); err == nil {
-		return true, nil
-	} else if !errors.Is(err, syscall.EXDEV) {
-		return false, describeLocalStorageError(err, "move attachment file")
+	for _, candidate := range []string{ref, collisionReference(ref, uid)} {
+		path := resolveAttachmentPath(dir, candidate)
+		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return "", describeLocalStorageError(err, "create attachment file")
+		}
+		_, err = io.Copy(file, src)
+		if err == nil {
+			err = file.Sync()
+		}
+		if closeErr := file.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			_ = os.Remove(path)
+			return "", describeLocalStorageError(err, "write attachment file")
+		}
+		return candidate, nil
 	}
-
-	sourceFile, err := os.Open(sourcePath)
-	if err != nil {
-		return false, describeLocalStorageError(err, "open attachment file")
-	}
-	defer sourceFile.Close()
-
-	tmpFile, err := os.CreateTemp(filepath.Dir(targetPath), ".memos-reorganize-*")
-	if err != nil {
-		return false, describeLocalStorageError(err, "create temporary attachment file")
-	}
-	tmpPath := tmpFile.Name()
-	defer os.Remove(tmpPath)
-	if _, err := io.Copy(tmpFile, sourceFile); err != nil {
-		_ = tmpFile.Close()
-		return false, describeLocalStorageError(err, "copy attachment file")
-	}
-	if err := tmpFile.Close(); err != nil {
-		return false, describeLocalStorageError(err, "close temporary attachment file")
-	}
-	if err := os.Rename(tmpPath, targetPath); err != nil {
-		return false, describeLocalStorageError(err, "move copied attachment file into place")
-	}
-	return false, nil
+	return "", errors.New("attachment destinations already exist")
 }
 
 func resolveAttachmentPath(dataDir, reference string) string {
@@ -599,38 +556,6 @@ func (s *APIV1Service) rollbackLocalAttachmentMigration(ctx context.Context, att
 	})
 }
 
-func writeAttachmentBlobForMigration(path string, blob []byte) (bool, error) {
-	if err := os.MkdirAll(filepath.Dir(path), os.ModePerm); err != nil {
-		return false, describeLocalStorageError(err, "create target directory")
-	}
-	if existing, err := os.ReadFile(path); err == nil {
-		if bytes.Equal(existing, blob) {
-			return false, nil
-		}
-		return false, errors.Errorf("target file already exists with different content: %s", path)
-	} else if !os.IsNotExist(err) {
-		return false, describeLocalStorageError(err, "check target file")
-	}
-
-	tmpFile, err := os.CreateTemp(filepath.Dir(path), ".memos-migration-*")
-	if err != nil {
-		return false, describeLocalStorageError(err, "create temporary file")
-	}
-	tmpPath := tmpFile.Name()
-	defer os.Remove(tmpPath)
-	if _, err := tmpFile.Write(blob); err != nil {
-		_ = tmpFile.Close()
-		return false, describeLocalStorageError(err, "write temporary file")
-	}
-	if err := tmpFile.Close(); err != nil {
-		return false, describeLocalStorageError(err, "close temporary file")
-	}
-	if err := os.Rename(tmpPath, path); err != nil {
-		return false, describeLocalStorageError(err, "move temporary file into place")
-	}
-	return true, nil
-}
-
 func describeLocalStorageError(err error, operation string) error {
 	if os.IsPermission(err) {
 		return errors.Wrap(err, operation+" failed because the server does not have permission to write the local storage path")
@@ -643,6 +568,8 @@ func describeLocalStorageError(err error, operation string) error {
 
 // VacuumDatabase reclaims unused SQLite disk space after attachment migration.
 func (s *APIV1Service) VacuumDatabase(ctx context.Context, _ *v1pb.VacuumDatabaseRequest) (*v1pb.VacuumDatabaseResponse, error) {
+	s.migrationMu.Lock()
+	defer s.migrationMu.Unlock()
 	user, err := s.fetchCurrentUser(ctx)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to get current user: %v", err)
@@ -789,12 +716,12 @@ func convertInstanceStorageSettingFromStore(settingpb *storepb.InstanceStorageSe
 	}
 	if settingpb.S3Config != nil {
 		setting.S3Config = &v1pb.InstanceSetting_StorageSetting_S3Config{
-			AccessKeyId:     settingpb.S3Config.AccessKeyId,
-			AccessKeySecret: settingpb.S3Config.AccessKeySecret,
-			Endpoint:        settingpb.S3Config.Endpoint,
-			Region:          settingpb.S3Config.Region,
-			Bucket:          settingpb.S3Config.Bucket,
-			UsePathStyle:    settingpb.S3Config.UsePathStyle,
+			AccessKeyId:        settingpb.S3Config.AccessKeyId,
+			HasAccessKeySecret: settingpb.S3Config.AccessKeySecret != "",
+			Endpoint:           settingpb.S3Config.Endpoint,
+			Region:             settingpb.S3Config.Region,
+			Bucket:             settingpb.S3Config.Bucket,
+			UsePathStyle:       settingpb.S3Config.UsePathStyle,
 		}
 	}
 	return setting
@@ -835,9 +762,9 @@ func convertInstanceMemoRelatedSettingFromStore(setting *storepb.InstanceMemoRel
 	}
 	if setting.MapSetting != nil {
 		memoRelatedSetting.MapSetting = &v1pb.InstanceSetting_MemoRelatedSetting_MapSetting{
-			Provider:        v1pb.InstanceSetting_MemoRelatedSetting_MapSetting_MapProvider(setting.MapSetting.Provider),
-			AmapApiKey:      setting.MapSetting.AmapApiKey,
-			AmapSecurityKey: setting.MapSetting.AmapSecurityKey,
+			Provider:           v1pb.InstanceSetting_MemoRelatedSetting_MapSetting_MapProvider(setting.MapSetting.Provider),
+			HasAmapApiKey:      setting.MapSetting.AmapApiKey != "",
+			HasAmapSecurityKey: setting.MapSetting.AmapSecurityKey != "",
 		}
 	}
 	return memoRelatedSetting
@@ -876,5 +803,7 @@ func (s *APIV1Service) GetInstanceAdmin(ctx context.Context) (*v1pb.User, error)
 		return nil, nil
 	}
 
-	return convertUserFromStore(user), nil
+	admin := convertUserFromStore(user)
+	admin.Email = ""
+	return admin, nil
 }

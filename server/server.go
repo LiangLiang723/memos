@@ -30,6 +30,7 @@ type Server struct {
 	Profile *profile.Profile
 	Store   *store.Store
 
+	api               *apiv1.APIV1Service
 	echoServer        *echo.Echo
 	httpServer        *http.Server
 	runnerCancelFuncs []context.CancelFunc
@@ -67,6 +68,7 @@ func NewServer(ctx context.Context, profile *profile.Profile, store *store.Store
 	rootGroup := echoServer.Group("")
 
 	apiV1Service := apiv1.NewAPIV1Service(s.Secret, profile, store)
+	s.api = apiV1Service
 
 	// Register HTTP file server routes BEFORE gRPC-Gateway to ensure proper range request handling for Safari.
 	// This uses native HTTP serving (http.ServeContent) instead of gRPC for video/audio files.
@@ -134,6 +136,9 @@ func (s *Server) Shutdown(ctx context.Context) {
 		}
 	}
 
+	if s.api != nil {
+		s.api.CloseUploads()
+	}
 	// Close database connection.
 	if err := s.Store.Close(); err != nil {
 		slog.Error("failed to close database", slog.String("error", err.Error()))

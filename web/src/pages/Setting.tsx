@@ -1,10 +1,22 @@
-import { CogIcon, DatabaseIcon, KeyIcon, LibraryIcon, LucideIcon, MapIcon, Settings2Icon, UserIcon, UsersIcon } from "lucide-react";
+import {
+  CogIcon,
+  DatabaseIcon,
+  DownloadIcon,
+  KeyIcon,
+  LibraryIcon,
+  LucideIcon,
+  MapIcon,
+  Settings2Icon,
+  UserIcon,
+  UsersIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import MobileHeader from "@/components/MobileHeader";
 import InstanceSection from "@/components/Settings/InstanceSection";
 import MapSettings from "@/components/Settings/MapSettings";
 import MemberSection from "@/components/Settings/MemberSection";
+import MemoExportSection from "@/components/Settings/MemoExportSection";
 import MemoRelatedSettings from "@/components/Settings/MemoRelatedSettings";
 import MyAccountSection from "@/components/Settings/MyAccountSection";
 import PreferencesSection from "@/components/Settings/PreferencesSection";
@@ -19,14 +31,14 @@ import { InstanceSetting_Key } from "@/types/proto/api/v1/instance_service_pb";
 import { User_Role } from "@/types/proto/api/v1/user_service_pb";
 import { useTranslate } from "@/utils/i18n";
 
-type SettingSection = "my-account" | "preference" | "member" | "system" | "memo-related" | "map" | "storage" | "sso";
+type SettingSection = "my-account" | "preference" | "member" | "system" | "memo-related" | "map" | "storage" | "sso" | "export";
 
 interface State {
   selectedSection: SettingSection;
 }
 
 const BASIC_SECTIONS: SettingSection[] = ["my-account", "preference"];
-const ADMIN_SECTIONS: SettingSection[] = ["member", "system", "memo-related", "map", "storage", "sso"];
+const ADMIN_SECTIONS: SettingSection[] = ["member", "system", "memo-related", "map", "storage", "export", "sso"];
 const SECTION_ICON_MAP: Record<SettingSection, LucideIcon> = {
   "my-account": UserIcon,
   preference: CogIcon,
@@ -35,6 +47,7 @@ const SECTION_ICON_MAP: Record<SettingSection, LucideIcon> = {
   "memo-related": LibraryIcon,
   map: MapIcon,
   storage: DatabaseIcon,
+  export: DownloadIcon,
   sso: KeyIcon,
 };
 
@@ -60,13 +73,13 @@ const Setting = () => {
   useEffect(() => {
     let hash = location.hash.slice(1) as SettingSection;
     // If the hash is not a valid section, redirect to the default section.
-    if (![...BASIC_SECTIONS, ...ADMIN_SECTIONS].includes(hash)) {
+    if (!settingsSectionList.includes(hash)) {
       hash = "my-account";
     }
     setState({
       selectedSection: hash,
     });
-  }, [location.hash]);
+  }, [location.hash, settingsSectionList]);
 
   useEffect(() => {
     if (!isHost) {
@@ -156,6 +169,8 @@ const Setting = () => {
               <MapSettings />
             ) : state.selectedSection === "storage" ? (
               <StorageSection />
+            ) : state.selectedSection === "export" && isHost ? (
+              <MemoExportSection />
             ) : state.selectedSection === "sso" ? (
               <SSOSection />
             ) : null}
@@ -167,4 +182,3 @@ const Setting = () => {
 };
 
 export default Setting;
-

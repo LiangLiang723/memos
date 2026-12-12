@@ -31,7 +31,7 @@ func NewFrontendService(profile *profile.Profile, store *store.Store) *FrontendS
 func (*FrontendService) Serve(_ context.Context, e *echo.Echo) {
 	skipper := func(c *echo.Context) bool {
 		// Skip API routes.
-		if util.HasPrefixes(c.Path(), "/api", "/memos.api.v1") {
+		if util.HasPrefixes(c.Path(), "/api", "/memos.api.v1", "/file/", "/mcp", "/healthz") {
 			return true
 		}
 		// For index.html and root path, set no-cache headers to prevent browser caching

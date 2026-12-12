@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/pkg/errors"
 
@@ -40,12 +41,23 @@ type Attachment struct {
 	MemoUID *string
 }
 
+// ThumbnailCacheFolder is reserved for derived attachment previews.
+const ThumbnailCacheFolder = ".thumbnail_cache"
+
+// ThumbnailPath returns the cache location shared by the file server and attachment cleanup.
+func (a *Attachment) ThumbnailPath(dir string) string {
+	return filepath.Join(dir, ThumbnailCacheFolder, strconv.FormatInt(int64(a.ID), 10)+filepath.Ext(a.Filename))
+}
+
 type FindAttachment struct {
-	GetBlob        bool
-	ID             *int32
-	UID            *string
-	CreatorID      *int32
+	GetBlob   bool
+	ID        *int32
+	UID       *string
+	CreatorID *int32
+	// ViewerID filters by memo visibility or ownership before pagination.
+	ViewerID       *int32
 	Filename       *string
+	Reference      *string
 	FilenameSearch *string
 	TypePrefix     *string
 	MemoID         *int32
@@ -83,7 +95,7 @@ func (s *Store) CreateAttachment(ctx context.Context, create *Attachment) (*Atta
 
 func (s *Store) ListAttachments(ctx context.Context, find *FindAttachment) ([]*Attachment, error) {
 	// Set default limits to prevent loading too many attachments at once
-	shouldApplyDefaultLimit := find.Limit == nil && len(find.MemoIDList) == 0
+	shouldApplyDefaultLimit := find.Limit == nil && len(find.MemoIDList) == 0 && find.MemoID == nil
 	if shouldApplyDefaultLimit && find.GetBlob {
 		// When fetching blobs, we should be especially careful with limits
 		defaultLimit := 10
@@ -114,7 +126,20 @@ func (s *Store) UpdateAttachment(ctx context.Context, update *UpdateAttachment) 
 	if update.UID != nil && !base.UIDMatcher.MatchString(*update.UID) {
 		return errors.New("invalid uid")
 	}
-	return s.driver.UpdateAttachment(ctx, update)
+	if update.Filename == nil {
+		return s.driver.UpdateAttachment(ctx, update)
+	}
+	old, err := s.GetAttachment(ctx, &FindAttachment{ID: &update.ID})
+	if err != nil {
+		return err
+	}
+	if err := s.driver.UpdateAttachment(ctx, update); err != nil {
+		return err
+	}
+	if old != nil && filepath.Ext(old.Filename) != filepath.Ext(*update.Filename) {
+		s.cleanupThumbnail(ctx, old)
+	}
+	return nil
 }
 
 func (s *Store) DeleteAttachment(ctx context.Context, delete *DeleteAttachment) error {
@@ -126,32 +151,77 @@ func (s *Store) DeleteAttachment(ctx context.Context, delete *DeleteAttachment) 
 		return errors.New("attachment not found")
 	}
 
-	if attachment.StorageType == storepb.AttachmentStorageType_LOCAL {
-		if err := func() error {
-			p := filepath.FromSlash(attachment.Reference)
-			if !filepath.IsAbs(p) {
-				p = filepath.Join(s.profile.Data, p)
-			}
-			err := os.Remove(p)
-			if err != nil && !os.IsNotExist(err) {
-				return errors.Wrap(err, "failed to delete local file")
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrap(err, "failed to delete local file")
+	if delete.MemoID != nil && (attachment.MemoID == nil || *attachment.MemoID != *delete.MemoID) {
+		return errors.New("attachment no longer belongs to memo")
+	}
+	if err := s.driver.DeleteAttachment(ctx, delete); err != nil {
+		return err
+	}
+	return s.cleanupAttachmentFile(ctx, attachment)
+}
+
+// RemoveUnreferencedLocalFile preserves legacy files referenced by multiple attachments.
+func (s *Store) RemoveUnreferencedLocalFile(ctx context.Context, reference string) error {
+	if reference == "" {
+		return errors.New("empty local file reference")
+	}
+	path := filepath.FromSlash(reference)
+	if !filepath.IsAbs(path) {
+		if !filepath.IsLocal(path) {
+			return errors.New("invalid local file reference")
 		}
+		path = filepath.Join(s.profile.Data, path)
+	}
+	local := storepb.AttachmentStorageType_LOCAL
+	refs := []string{reference, filepath.ToSlash(path)}
+	if rel, err := filepath.Rel(s.profile.Data, path); err == nil && filepath.IsLocal(rel) {
+		refs = append(refs, filepath.ToSlash(rel))
+	}
+	seen := make(map[string]bool)
+	for _, ref := range refs {
+		if seen[ref] {
+			continue
+		}
+		seen[ref] = true
+		linked, err := s.GetAttachment(ctx, &FindAttachment{StorageType: &local, Reference: &ref})
+		if err != nil {
+			return errors.Wrap(err, "check shared attachment")
+		}
+		if linked != nil {
+			return nil
+		}
+	}
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return errors.Wrap(err, "delete local attachment")
+	}
+	return nil
+}
+
+func (s *Store) cleanupThumbnail(ctx context.Context, attachment *Attachment) {
+	thumbnail := attachment.ThumbnailPath(s.profile.Data)
+	if info, err := os.Lstat(thumbnail); err == nil && info.Mode().IsRegular() {
+		if err := s.RemoveUnreferencedLocalFile(ctx, attachment.ThumbnailPath("")); err != nil {
+			slog.Warn("Failed to remove cached thumbnail", "id", attachment.ID, "error", err)
+		}
+	}
+}
+
+func (s *Store) cleanupAttachmentFile(ctx context.Context, attachment *Attachment) error {
+	s.cleanupThumbnail(ctx, attachment)
+	if attachment.StorageType == storepb.AttachmentStorageType_LOCAL {
+		return s.RemoveUnreferencedLocalFile(ctx, attachment.Reference)
 	} else if attachment.StorageType == storepb.AttachmentStorageType_S3 {
 		if err := func() error {
 			s3ObjectPayload := attachment.Payload.GetS3Object()
 			if s3ObjectPayload == nil {
 				return errors.Errorf("No s3 object found")
 			}
-			instanceStorageSetting, err := s.GetInstanceStorageSetting(ctx)
-			if err != nil {
-				return errors.Wrap(err, "failed to get instance storage setting")
-			}
 			s3Config := s3ObjectPayload.S3Config
 			if s3Config == nil {
+				instanceStorageSetting, err := s.GetInstanceStorageSetting(ctx)
+				if err != nil {
+					return errors.Wrap(err, "failed to get instance storage setting")
+				}
 				if instanceStorageSetting.S3Config == nil {
 					return errors.Errorf("S3 config is not found")
 				}
@@ -171,5 +241,51 @@ func (s *Store) DeleteAttachment(ctx context.Context, delete *DeleteAttachment) 
 		}
 	}
 
-	return s.driver.DeleteAttachment(ctx, delete)
+	return nil
+}
+
+// ReplaceMemoAttachments commits all bindings and removals before deleting any bytes.
+// Conditional writes also protect against another request binding a file after validation.
+func (s *Store) ReplaceMemoAttachments(ctx context.Context, memoID int32, add, remove []*Attachment) error {
+	if len(add)+len(remove) == 0 {
+		return nil
+	}
+	tx, err := s.driver.GetDB().BeginTx(ctx, nil)
+	if err != nil {
+		return errors.Wrap(err, "begin attachment changes")
+	}
+	defer tx.Rollback()
+	attach := "UPDATE attachment SET memo_id = ? WHERE id = ? AND creator_id = ? AND memo_id IS NULL"
+	detach := "DELETE FROM attachment WHERE memo_id = ? AND id = ? AND creator_id = ?"
+	if s.profile.Driver == "postgres" {
+		attach = "UPDATE attachment SET memo_id = $1 WHERE id = $2 AND creator_id = $3 AND memo_id IS NULL"
+		detach = "DELETE FROM attachment WHERE memo_id = $1 AND id = $2 AND creator_id = $3"
+	}
+	apply := func(stmt string, items []*Attachment) error {
+		for _, a := range items {
+			result, err := tx.ExecContext(ctx, stmt, memoID, a.ID, a.CreatorID)
+			if err != nil {
+				return errors.Wrap(err, "write attachment binding")
+			}
+			if n, err := result.RowsAffected(); err != nil || n != 1 {
+				return errors.New("attachment binding changed concurrently")
+			}
+		}
+		return nil
+	}
+	if err := apply(attach, add); err != nil {
+		return err
+	}
+	if err := apply(detach, remove); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return errors.Wrap(err, "commit attachment changes")
+	}
+	for _, a := range remove {
+		if err := s.cleanupAttachmentFile(ctx, a); err != nil {
+			slog.Warn("Failed to clean up removed attachment", "id", a.ID, "error", err)
+		}
+	}
+	return nil
 }
