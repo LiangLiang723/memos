@@ -139,6 +139,18 @@ func (s *APIV1Service) batchConvertMemoRelations(ctx context.Context, memos []*s
 		}
 	}
 
+	// A busy thread can reference the same long parent hundreds of times.
+	// Parse each Markdown body at most once for this response.
+	snippets := make(map[int32]string, len(memoIDToContent))
+	snippet := func(id int32) string {
+		if value, ok := snippets[id]; ok {
+			return value
+		}
+		value, _ := s.getMemoContentSnippet(memoIDToContent[id])
+		snippets[id] = value
+		return value
+	}
+
 	// Build the result map: memo ID → its relations (both directions).
 	result := make(map[int32][]*v1pb.MemoRelation, len(memos))
 	for _, r := range allRelations {
@@ -148,8 +160,8 @@ func (s *APIV1Service) batchConvertMemoRelations(ctx context.Context, memos []*s
 			continue
 		}
 
-		memoSnippet, _ := s.getMemoContentSnippet(memoIDToContent[r.MemoID])
-		relatedSnippet, _ := s.getMemoContentSnippet(memoIDToContent[r.RelatedMemoID])
+		memoSnippet := snippet(r.MemoID)
+		relatedSnippet := snippet(r.RelatedMemoID)
 		relation := &v1pb.MemoRelation{
 			Memo: &v1pb.MemoRelation_Memo{
 				Name:    fmt.Sprintf("%s%s", MemoNamePrefix, memoUID),

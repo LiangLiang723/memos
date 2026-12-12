@@ -87,6 +87,9 @@ message InstanceProfile {
   // The first administrator who set up this instance.
   // When null, instance requires initial setup (creating the first admin account).
   User admin = 7;
+
+  // Version of the enhanced distribution, independent of the core database version.
+  string edition_version = 8;
 }
 
 // Request for instance profile.

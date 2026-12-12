@@ -1,6 +1,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createClient, type Interceptor } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
+import { DiaryService } from "@/types/proto/api/v1/diary_service_pb";
 import { getAccessToken, hasStoredToken, isTokenExpired, REQUEST_TOKEN_EXPIRY_BUFFER_MS, setAccessToken } from "./auth-state";
 import { ActivityService } from "./types/proto/api/v1/activity_service_pb";
 import { AttachmentService } from "./types/proto/api/v1/attachment_service_pb";
@@ -204,6 +205,7 @@ export const authServiceClient = createClient(AuthService, transport);
 export const userServiceClient = createClient(UserService, transport);
 
 // Content service clients
+export const diaryServiceClient = createClient(DiaryService, transport);
 export const memoServiceClient = createClient(MemoService, transport);
 export const attachmentServiceClient = createClient(AttachmentService, transport);
 export const shortcutServiceClient = createClient(ShortcutService, transport);

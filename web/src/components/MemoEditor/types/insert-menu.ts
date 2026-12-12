@@ -1,8 +1,8 @@
-import { LatLng } from "leaflet";
+import type { LatLngLiteral } from "leaflet";
 
 export interface LocationState {
   placeholder: string;
-  position?: LatLng;
+  position?: LatLngLiteral;
   latInput: string;
   lngInput: string;
 }

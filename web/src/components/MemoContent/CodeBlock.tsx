@@ -1,13 +1,14 @@
 import copy from "copy-to-clipboard";
-import hljs from "highlight.js";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { getThemeWithFallback, resolveTheme } from "@/utils/theme";
-import { MermaidBlock } from "./MermaidBlock";
 import type { ReactMarkdownProps } from "./markdown/types";
 import { extractCodeContent, extractLanguage } from "./utils";
+
+const MermaidBlock = lazy(() => import("./MermaidBlock").then((m) => ({ default: m.MermaidBlock })));
+type Highlighter = typeof import("highlight.js").default;
 
 interface CodeBlockProps extends ReactMarkdownProps {
   children?: React.ReactNode;
@@ -15,74 +16,77 @@ interface CodeBlockProps extends ReactMarkdownProps {
 }
 
 export const CodeBlock = ({ children, className, node: _node, ...props }: CodeBlockProps) => {
-  const { userGeneralSetting } = useAuth();
-  const [copied, setCopied] = useState(false);
-
   const codeElement = children as React.ReactElement;
   const codeClassName = codeElement?.props?.className || "";
   const codeContent = extractCodeContent(children);
   const language = extractLanguage(codeClassName);
 
-  // If it's a mermaid block, render with MermaidBlock component
   if (language === "mermaid") {
     return (
       <pre className="relative">
-        <MermaidBlock className={cn(className)} {...props}>
-          {children}
-        </MermaidBlock>
+        <Suspense fallback={<code>{codeContent}</code>}>
+          <MermaidBlock className={cn(className)} {...props}>
+            {children}
+          </MermaidBlock>
+        </Suspense>
       </pre>
     );
   }
+  return <CodeSnippet codeContent={codeContent} language={language} />;
+};
+
+function CodeSnippet({ codeContent, language }: { codeContent: string; language: string }) {
+  const { userGeneralSetting } = useAuth();
+  const [copied, setCopied] = useState(false);
+  const [hljs, setHighlighter] = useState<Highlighter>();
+  // Plain text and unlabelled fences do not need the language grammars.
+  useEffect(() => {
+    if (!language || language === "text" || language === "plaintext" || language === "math") return;
+    let active = true;
+    import("highlight.js")
+      .then(({ default: highlighter }) => {
+        if (active) setHighlighter(() => highlighter);
+      })
+      .catch(() => {}); // The original text remains usable offline.
+    return () => {
+      active = false;
+    };
+  }, [language]);
 
   const theme = getThemeWithFallback(userGeneralSetting?.theme);
   const resolvedTheme = resolveTheme(theme);
   const isDarkTheme = resolvedTheme.includes("dark");
 
-  // Dynamically load highlight.js theme based on app theme
   useEffect(() => {
-    const dynamicImportStyle = async () => {
-      // Remove any existing highlight.js style
-      const existingStyle = document.querySelector("style[data-hljs-theme]");
-      if (existingStyle) {
-        existingStyle.remove();
-      }
-
-      try {
-        const cssModule = isDarkTheme
-          ? await import("highlight.js/styles/github-dark-dimmed.css?inline")
-          : await import("highlight.js/styles/github.css?inline");
-
-        // Create and inject the style
-        const style = document.createElement("style");
-        style.textContent = cssModule.default;
-        style.setAttribute("data-hljs-theme", isDarkTheme ? "dark" : "light");
-        document.head.appendChild(style);
-      } catch (error) {
-        console.warn("Failed to load highlight.js theme:", error);
-      }
+    if (!hljs) return;
+    const theme = isDarkTheme ? "dark" : "light";
+    let active = true;
+    const apply = async () => {
+      const css = isDarkTheme
+        ? await import("highlight.js/styles/github-dark-dimmed.css?inline")
+        : await import("highlight.js/styles/github.css?inline");
+      if (!active) return;
+      const existing = document.querySelector<HTMLStyleElement>("style[data-hljs-theme]");
+      if (existing?.dataset.hljsTheme === theme) return;
+      const style = existing ?? document.createElement("style");
+      style.textContent = css.default;
+      style.dataset.hljsTheme = theme;
+      if (!existing) document.head.appendChild(style);
     };
+    apply().catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [hljs, isDarkTheme]);
 
-    dynamicImportStyle();
-  }, [resolvedTheme, isDarkTheme]);
-
-  // Highlight code using highlight.js
   const highlightedCode = useMemo(() => {
+    if (!hljs || !language) return;
     try {
-      const lang = hljs.getLanguage(language);
-      if (lang) {
-        return hljs.highlight(codeContent, {
-          language: language,
-        }).value;
-      }
+      if (hljs.getLanguage(language)) return hljs.highlight(codeContent, { language }).value;
     } catch {
-      // Skip error and use default highlighted code.
+      // Fall back to React's escaped text if a grammar fails.
     }
-
-    // Escape any HTML entities when rendering original content.
-    return Object.assign(document.createElement("span"), {
-      textContent: codeContent,
-    }).innerHTML;
-  }, [language, codeContent]);
+  }, [hljs, language, codeContent]);
 
   const handleCopy = async () => {
     try {
@@ -148,9 +152,11 @@ export const CodeBlock = ({ children, className, node: _node, ...props }: CodeBl
       <div className="overflow-x-auto">
         <code
           className={cn("block px-3 py-2 text-sm leading-relaxed", `language-${language}`)}
-          dangerouslySetInnerHTML={{ __html: highlightedCode }}
-        />
+          dangerouslySetInnerHTML={highlightedCode === undefined ? undefined : { __html: highlightedCode }}
+        >
+          {highlightedCode === undefined ? codeContent : undefined}
+        </code>
       </div>
     </pre>
   );
-};
+}

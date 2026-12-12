@@ -1,8 +1,8 @@
 import { create } from "@bufbuild/protobuf";
 import * as exifr from "exifr";
-import { LatLng } from "leaflet";
+import type { LatLngLiteral } from "leaflet";
 import { uniqBy } from "lodash-es";
-import { FileIcon, ImageIcon, LinkIcon, LoaderIcon, MapPinIcon, Maximize2Icon, MoreHorizontal } from "lucide-react";
+import { FileIcon, ImageIcon, LinkIcon, LoaderIcon, MapPinIcon, Maximize2Icon, MicIcon, MoreHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useDebounce } from "react-use";
@@ -17,6 +17,7 @@ import { LocationSchema, type MemoRelation } from "@/types/proto/api/v1/memo_ser
 import { getAttachmentUrl } from "@/utils/attachment";
 import { useTranslate } from "@/utils/i18n";
 import { LinkMemoDialog, LocationDialog } from "../components";
+import VoiceNoteDialog from "../components/VoiceNoteDialog";
 import { useFileUpload, useLinkMemo, useLocation } from "../hooks";
 import { useEditorContext } from "../state";
 import type { InsertMenuProps } from "../types";
@@ -31,6 +32,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
   const { location: initialLocation, onLocationChange, onToggleFocusMode, isUploading: isUploadingProp } = props;
   const isCreatingMemo = !props.memoName;
 
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
   const [hasUserOpenedLocationDialog, setHasUserOpenedLocationDialog] = useState(false);
@@ -58,7 +60,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
 
   const location = useLocation(props.location);
 
-  const [debouncedPosition, setDebouncedPosition] = useState<LatLng | undefined>(undefined);
+  const [debouncedPosition, setDebouncedPosition] = useState<LatLngLiteral | undefined>(undefined);
 
   useDebounce(
     () => {
@@ -119,6 +121,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
 
     const toNumber = (value: unknown): number | undefined => {
       if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -139,7 +142,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
 
     const loadImageLocationPoints = async () => {
       const localImageFiles = state.localFiles.map((item) => item.file).filter((file) => file.type.startsWith("image/"));
-      const attachedImageUrls = state.metadata.attachments
+      const attachedImageUrls = (hasUserOpenedLocationDialog ? state.metadata.attachments : [])
         .filter((attachment) => attachment.type.startsWith("image/"))
         .map((attachment) => getAttachmentUrl(attachment));
 
@@ -154,7 +157,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
       const parseExif = async (source: File | string): Promise<Record<string, unknown> | null> => {
         try {
           if (typeof source === "string") {
-            const response = await fetch(source, { credentials: "include" });
+            const response = await fetch(source, { credentials: "same-origin", signal: controller.signal });
             if (!response.ok) {
               return null;
             }
@@ -168,6 +171,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
       };
 
       for (const imageFile of localImageFiles) {
+        if (cancelled) break;
         try {
           const exifData = await parseExif(imageFile);
           if (!exifData) {
@@ -208,6 +212,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
       }
 
       for (const imageUrl of attachedImageUrls) {
+        if (cancelled) break;
         try {
           const exifData = await parseExif(imageUrl);
           if (!exifData) {
@@ -255,14 +260,9 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
     void loadImageLocationPoints();
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [
-    imageCandidateDistanceMeters,
-
-    mapSetting.provider,
-    state.localFiles,
-    state.metadata.attachments,
-  ]);
+  }, [imageCandidateDistanceMeters, hasUserOpenedLocationDialog, mapSetting.provider, state.localFiles, state.metadata.attachments]);
 
   useEffect(() => {
     if (!isCreatingMemo) {
@@ -337,7 +337,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
     // locationInitialized becomes true and we never override it again.
     if (locationDialogOpen && imageLocationPoints.length > 0 && !activeSeed && !location.locationInitialized) {
       const firstPoint = imageLocationPoints[0];
-      location.handlePositionChange(new LatLng(firstPoint.lat, firstPoint.lng));
+      location.handlePositionChange({ lat: firstPoint.lat, lng: firstPoint.lng });
       location.setPlaceholder(firstPoint.label);
       setActiveSeed({ label: firstPoint.label, kind: "image", imageIndex: 0 });
       return;
@@ -376,7 +376,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
         if (!position) {
           return;
         }
-        location.handlePositionChange(new LatLng(position.coords.latitude, position.coords.longitude));
+        location.handlePositionChange({ lat: position.coords.latitude, lng: position.coords.longitude });
       });
     }
   }, [initialLocation, location, requestCurrentPosition]);
@@ -396,7 +396,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
   }, [location]);
 
   const handlePositionChange = useCallback(
-    (position: LatLng) => {
+    (position: LatLngLiteral) => {
       setActiveSeed(undefined);
       location.handlePositionChange(position);
     },
@@ -410,7 +410,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
         return;
       }
 
-      location.handlePositionChange(new LatLng(point.lat, point.lng));
+      location.handlePositionChange({ lat: point.lat, lng: point.lng });
       location.setPlaceholder(point.label);
       setActiveSeed({ label: point.label, kind: "image", imageIndex: index });
     },
@@ -440,7 +440,7 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
         label = fallbackLabel;
       }
 
-      location.handlePositionChange(new LatLng(lat, lng));
+      location.handlePositionChange({ lat: lat, lng: lng });
       location.setPlaceholder(label);
       setActiveSeed({ label, kind: "current" });
     });
@@ -485,6 +485,9 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
                 }}
               >
                 <FileIcon className="size-4" /> {t("common.upload")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={isUploading} onSelect={() => setVoiceOpen(true)}>
+                <MicIcon className="size-4" /> {t("voice.title")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => {
@@ -537,6 +540,17 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
               {isUploading ? <LoaderIcon className="size-4 animate-spin" /> : <FileIcon className="size-4" />}
             </Button>
 
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setVoiceOpen(true)}
+              disabled={isUploading}
+              title={t("voice.title")}
+              aria-label={t("voice.title")}
+              className="px-2"
+            >
+              <MicIcon className="size-4" />
+            </Button>
             {/* Link memo button */}
             <Button
               variant="outline"
@@ -593,6 +607,12 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
         accept="*"
       />
 
+      {voiceOpen && (
+        <VoiceNoteDialog
+          close={() => setVoiceOpen(false)}
+          attach={(file) => dispatch(actions.addLocalFile({ file, previewUrl: URL.createObjectURL(file) }))}
+        />
+      )}
       <LinkMemoDialog
         open={linkDialogOpen}
         onOpenChange={setLinkDialogOpen}

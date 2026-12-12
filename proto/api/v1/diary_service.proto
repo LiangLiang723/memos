@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package memos.api.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "gen/api/v1";
+
+// DiaryService provides account-scoped views and bulk operations.
+service DiaryService {
+  // Lists lightweight journal entries, excluding comments.
+  rpc ListDiaryEntries(ListDiaryEntriesRequest) returns (ListDiaryEntriesResponse) {
+    option (google.api.http) = {get: "/api/v1/diary/entries"};
+  }
+
+  // Reports attachment sizes for this user or, for administrators, the instance.
+  rpc GetStorageUsage(GetStorageUsageRequest) returns (GetStorageUsageResponse) {
+    option (google.api.http) = {get: "/api/v1/diary/storage"};
+  }
+
+  // Changes up to 100 of the caller's top-level entries atomically.
+  rpc BatchUpdateDiaryEntries(BatchUpdateDiaryEntriesRequest) returns (BatchUpdateDiaryEntriesResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/diary/entries:batchUpdate"
+      body: "*"
+    };
+  }
+
+  // Imports one account export. Administrators must preview before committing.
+  rpc ImportMemoArchive(ImportMemoArchiveRequest) returns (ImportMemoArchiveResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/diary:import"
+      body: "*"
+    };
+  }
+}
+
+// Only the metadata needed to link to the original media.
+message DiaryMedia {
+  string name = 1;
+  string filename = 2;
+  string type = 3;
+}
+
+message DiaryEntry {
+  string name = 1;
+  google.protobuf.Timestamp create_time = 2;
+  google.protobuf.Timestamp update_time = 3;
+  string excerpt = 4;
+  repeated string tags = 5;
+  string place = 6;
+  repeated DiaryMedia media = 7;
+  // NSFW entries contribute to counts but never expose a card preview.
+  bool hidden = 8;
+}
+
+message ListDiaryEntriesRequest {
+  // Inclusive start and exclusive end, computed in the viewer's local timezone.
+  google.protobuf.Timestamp start_time = 1;
+  google.protobuf.Timestamp end_time = 2;
+  bool by_update = 3;
+  bool archived = 4;
+  int32 page_size = 5;
+  string page_token = 6;
+}
+
+message ListDiaryEntriesResponse {
+  repeated DiaryEntry entries = 1;
+  string next_page_token = 2;
+}
+
+message GetStorageUsageRequest {
+  bool instance = 1;
+}
+
+message GetStorageUsageResponse {
+  message Category {
+    // One of image, video, audio or other.
+    string kind = 1;
+    int64 count = 2;
+    int64 bytes = 3;
+  }
+  repeated Category categories = 1;
+  int64 unlinked_count = 2;
+  int64 unlinked_bytes = 3;
+  // Space on the data volume. Only returned for instance requests.
+  optional uint64 available_bytes = 4;
+  optional uint64 capacity_bytes = 5;
+}
+
+message BatchUpdateDiaryEntriesRequest {
+  enum Action {
+    ACTION_UNSPECIFIED = 0;
+    ARCHIVE = 1;
+    RESTORE = 2;
+    ADD_TAG = 3;
+    REMOVE_TAG = 4;
+    RENAME_TAG = 5;
+  }
+  // Resource names in the form memos/{uid}.
+  repeated string names = 1;
+  Action action = 2;
+  string tag = 3;
+  string new_tag = 4;
+}
+
+message BatchUpdateDiaryEntriesResponse {
+  int32 changed = 1;
+}
+
+message ImportMemoArchiveRequest {
+  enum Action {
+    ACTION_UNSPECIFIED = 0;
+    OPEN = 1;
+    WRITE = 2;
+    PREVIEW = 3;
+    COMMIT = 4;
+    CANCEL = 5;
+  }
+  Action action = 1;
+  // Required on OPEN. Format: users/{id}.
+  string target = 2;
+  int64 total_size = 3;
+  // Returned by OPEN, bound to the authenticated administrator.
+  string upload_id = 4;
+  int64 write_offset = 5;
+  bytes data = 6;
+  // Explicit opt-in when importing public or protected memos. Defaults to private.
+  bool keep_visibility = 7;
+}
+
+message ImportMemoArchiveResponse {
+  string upload_id = 1;
+  int64 committed_size = 2;
+  int32 max_chunk_size = 3;
+  string account = 4;
+  int32 memos = 5;
+  int32 attachments = 6;
+  int64 attachment_bytes = 7;
+  int32 skipped = 8;
+  int32 comments = 9;
+  int32 missing_parents = 10;
+  int32 non_private = 11;
+  bool committed = 12;
+  int32 warnings = 13;
+}

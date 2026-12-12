@@ -29,6 +29,7 @@ import { useTranslate } from "@/utils/i18n";
 import SettingGroup from "./SettingGroup";
 import SettingRow from "./SettingRow";
 import SettingSection from "./SettingSection";
+import StorageUsage from "./StorageUsage";
 
 const ATTACHMENT_MIGRATION_BATCH_SIZE = 10;
 
@@ -301,6 +302,7 @@ const StorageSection = () => {
 
   return (
     <SettingSection>
+      <StorageUsage instance />
       <SettingGroup title={t("setting.storage-section.current-storage")}>
         <div className="w-full">
           <RadioGroup

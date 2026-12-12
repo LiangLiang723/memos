@@ -52,7 +52,7 @@ func (d *DB) ListAttachments(ctx context.Context, find *store.FindAttachment) ([
 		where, args = append(where, "`attachment`.`creator_id` = ?"), append(args, *v)
 	}
 	if v := find.ViewerID; v != nil {
-		where = append(where, "((`memo`.`id` IS NULL AND `attachment`.`creator_id` = ?) OR `memo`.`creator_id` = ? OR `memo`.`visibility` IN ('PUBLIC', 'PROTECTED'))")
+		where = append(where, "((`memo`.`id` IS NULL AND `attachment`.`creator_id` = ?) OR `memo`.`creator_id` = ? OR (`memo`.`row_status` = 'NORMAL' AND `memo`.`visibility` IN ('PUBLIC', 'PROTECTED')))")
 		args = append(args, *v, *v)
 	}
 	if v := find.Reference; v != nil {
@@ -117,6 +117,9 @@ func (d *DB) ListAttachments(ctx context.Context, find *store.FindAttachment) ([
 		"`attachment`.`payload` AS `payload`",
 		"CASE WHEN `memo`.`uid` IS NOT NULL THEN `memo`.`uid` ELSE NULL END AS `memo_uid`",
 	}
+	if find.IncludeMemoAccess {
+		fields = append(fields, "COALESCE(memo.creator_id,0)", "COALESCE(memo.visibility,'')", "COALESCE(memo.row_status,'')")
+	}
 	if find.GetBlob {
 		fields = append(fields, "`attachment`.`blob` AS `blob`")
 	}
@@ -158,6 +161,9 @@ func (d *DB) ListAttachments(ctx context.Context, find *store.FindAttachment) ([
 			&attachment.Reference,
 			&payloadBytes,
 			&attachment.MemoUID,
+		}
+		if find.IncludeMemoAccess {
+			dests = append(dests, &attachment.MemoCreatorID, &attachment.MemoVisibility, &attachment.MemoStatus)
 		}
 		if find.GetBlob {
 			dests = append(dests, &attachment.Blob)

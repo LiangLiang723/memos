@@ -705,6 +705,11 @@ func (s *APIV1Service) ListMemoComments(ctx context.Context, request *v1pb.ListM
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to get user")
 	}
+	if memo == nil || memo.RowStatus == store.Archived && (currentUser == nil || memo.CreatorID != currentUser.ID) ||
+		memo.Visibility == store.Private && (currentUser == nil || memo.CreatorID != currentUser.ID && !isSuperUser(currentUser)) ||
+		memo.Visibility == store.Protected && currentUser == nil {
+		return nil, status.Errorf(codes.NotFound, "memo not found")
+	}
 	var memoFilter string
 	if currentUser == nil {
 		memoFilter = `visibility == "PUBLIC"`

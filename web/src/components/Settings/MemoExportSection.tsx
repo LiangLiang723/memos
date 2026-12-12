@@ -6,10 +6,21 @@ import { getRequestToken } from "@/connect";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import { useListUsers } from "@/hooks/useUserQueries";
 import { useTranslate } from "@/utils/i18n";
+import MemoImportSection from "./MemoImportSection";
 import SettingSection from "./SettingSection";
 
 type SaveWindow = Window & {
   showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
+};
+
+const saveDownload = (url: string, filename: string) => {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.referrerPolicy = "no-referrer";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 };
 
 const MemoExportSection = () => {
@@ -17,6 +28,7 @@ const MemoExportSection = () => {
   const current = useCurrentUser();
   const { data: users = [], isLoading, isError } = useListUsers();
   const [name, setName] = useState(current?.username || "");
+  const [importing, setImporting] = useState(false);
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
@@ -34,12 +46,31 @@ const MemoExportSection = () => {
       // On supporting browsers, stream directly into the selected file.
       const handle = await (window as SaveWindow).showSaveFilePicker?.({ suggestedName: filename });
       const token = await getRequestToken();
-      const response = await fetch(`/file/users/${encodeURIComponent(name)}/export`, {
+      const endpoint = `/file/users/${encodeURIComponent(name)}/export`;
+      const options: RequestInit = {
         signal: abort.signal,
         credentials: "same-origin",
         cache: "no-store",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      };
+      // Without a picker (including plain HTTP), hand the completed archive to
+      // the native download manager. The link still requires the login cookie.
+      if (!handle && token) {
+        const prepared = await fetch(endpoint, { ...options, method: "POST" });
+        if (prepared.ok) {
+          const { id } = await prepared.json();
+          abort.signal.throwIfAborted();
+          if (typeof id !== "string" || !id) throw new Error(t("setting.export-section.failed"));
+          saveDownload(`${endpoint}?prepared=${encodeURIComponent(id)}`, filename);
+          setMessage(t("setting.export-section.started"));
+          return;
+        }
+        // A token-only client can still fetch the archive using Authorization.
+        if (prepared.status !== 412) {
+          throw new Error(prepared.status === 429 ? t("setting.export-section.busy") : t("setting.export-section.failed"));
+        }
+      }
+      const response = await fetch(endpoint, options);
       if (!response.ok || !response.body || !response.headers.get("Content-Type")?.includes("application/vnd.usememos.export+zip")) {
         throw new Error(response.status === 429 ? t("setting.export-section.busy") : t("setting.export-section.failed"));
       }
@@ -49,12 +80,7 @@ const MemoExportSection = () => {
         await response.body.pipeTo(writable, { signal: abort.signal });
       } else {
         const url = URL.createObjectURL(await response.blob());
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
+        saveDownload(url, filename);
         window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
       setMessage(t("setting.export-section.done"));
@@ -71,45 +97,53 @@ const MemoExportSection = () => {
     }
   }
   return (
-    <SettingSection title={t("setting.export")} description={t("setting.export-section.description")}>
-      <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium">{t("setting.export-section.account")}</span>
-        <Select
-          value={name}
-          onValueChange={(v) => {
-            setName(v);
-            setMessage("");
-          }}
-          disabled={working || isLoading}
-        >
-          <SelectTrigger className="w-full max-w-sm" aria-label={t("setting.export-section.account")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {users.map((user) => (
-              <SelectItem key={user.name} value={user.username}>
-                {user.displayName || user.username} (@{user.username})
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="text-sm text-muted-foreground">{t("setting.export-section.privacy")}</div>
-      <div className="flex items-center gap-2">
-        <Button onClick={download} disabled={working || !users.some((u) => u.username === name)}>
-          {working ? <LoaderCircleIcon className="size-4 animate-spin" /> : <DownloadIcon className="size-4" />}
-          {t("setting.export-section.download")}
-        </Button>
-        {working && (
-          <Button variant="ghost" onClick={() => controller.current?.abort()}>
-            {t("common.cancel")}
+    <>
+      <SettingSection title={t("setting.export")} description={t("setting.export-section.description")}>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium">{t("setting.export-section.account")}</span>
+          <Select
+            value={name}
+            onValueChange={(v) => {
+              setName(v);
+              setMessage("");
+            }}
+            disabled={working || isLoading || importing}
+          >
+            <SelectTrigger className="w-full max-w-sm" aria-label={t("setting.export-section.account")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {users.map((user) => (
+                <SelectItem key={user.name} value={user.username}>
+                  {user.displayName || user.username} (@{user.username})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="text-sm text-muted-foreground">{t("setting.export-section.privacy")}</div>
+        <div className="flex items-center gap-2">
+          <Button onClick={download} disabled={working || importing || !users.some((u) => u.username === name)}>
+            {working ? <LoaderCircleIcon className="size-4 animate-spin" /> : <DownloadIcon className="size-4" />}
+            {t("setting.export-section.download")}
           </Button>
-        )}
-      </div>
-      <div role="status" className={failed || isError ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
-        {isError ? t("setting.export-section.failed") : message}
-      </div>
-    </SettingSection>
+          {working && (
+            <Button variant="ghost" onClick={() => controller.current?.abort()}>
+              {t("common.cancel")}
+            </Button>
+          )}
+        </div>
+        <div role="status" className={failed || isError ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
+          {isError ? t("setting.export-section.failed") : message}
+        </div>
+      </SettingSection>
+      <MemoImportSection
+        key={name}
+        target={users.find((u) => u.username === name)?.name ?? ""}
+        disabled={working || isLoading}
+        onLock={setImporting}
+      />
+    </>
   );
 };
 export default MemoExportSection;

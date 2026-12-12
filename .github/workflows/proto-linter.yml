@@ -2,9 +2,9 @@ name: Proto Linter
 
 on:
   push:
-    branches: [main]
+    branches: [main, my_main]
   pull_request:
-    branches: [main]
+    branches: [main, my_main]
     paths:
       - "proto/**"
 
@@ -34,7 +34,7 @@ jobs:
 
       - name: Check buf format
         run: |
-          if [[ $(buf format -d) ]]; then
+          if [[ $(cd proto && buf format -d) ]]; then
             echo "❌ Proto files are not formatted. Run 'buf format -w' to fix."
             exit 1
           fi

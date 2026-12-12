@@ -1,5 +1,3 @@
-import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { sortBy } from "lodash-es";
 import { ArchiveIcon, BellIcon, InboxIcon } from "lucide-react";
 import { useState } from "react";
 import Empty from "@/components/Empty";
@@ -16,12 +14,7 @@ const Inboxes = () => {
   const md = useMediaQuery("md");
   const [filter, setFilter] = useState<"all" | "unread" | "archived">("all");
 
-  // Fetch notifications with React Query
-  const { data: fetchedNotifications = [] } = useNotifications();
-
-  const allNotifications = sortBy(fetchedNotifications, (notification: UserNotification) => {
-    return -((notification.createTime ? timestampDate(notification.createTime) : undefined)?.getTime() || 0);
-  });
+  const { data: allNotifications = [], isError, isLoading, refetch } = useNotifications(true);
 
   const notifications = allNotifications.filter((notification) => {
     if (filter === "unread") return notification.status === UserNotification_Status.UNREAD;
@@ -95,7 +88,13 @@ const Inboxes = () => {
 
           {/* Notifications List */}
           <div className="w-full">
-            {notifications.length === 0 ? (
+            {isError ? (
+              <button type="button" className="w-full p-6 text-center text-sm text-primary" onClick={() => refetch()}>
+                {t("calendarView.retry")}
+              </button>
+            ) : isLoading ? (
+              <div className="h-24 animate-pulse bg-muted/40" role="status" />
+            ) : notifications.length === 0 ? (
               <div className="w-full py-16 flex flex-col justify-center items-center">
                 <Empty />
                 <p className="mt-4 text-sm text-muted-foreground">

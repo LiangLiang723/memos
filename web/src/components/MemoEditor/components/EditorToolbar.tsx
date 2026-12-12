@@ -40,7 +40,7 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({ onSave, onCancel, memoNa
     const el = rootRef.current;
     if (!el) return;
 
-    const ENTER_THRESHOLD = 8; // px required to trigger compact (hysteresis)
+    const ENTER_THRESHOLD = 0; // px required to trigger compact (hysteresis)
     const EXIT_THRESHOLD = -8; // px required to exit compact (hysteresis)
 
     const check = () => {
@@ -71,23 +71,13 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({ onSave, onCancel, memoNa
 
   return (
     <div ref={rootRef} className="w-full flex flex-row justify-between items-center mb-2 relative">
-      {/* Hidden measurer for left content (renders expanded InsertMenu offscreen) */}
-      <div
-        ref={measureRef}
-        aria-hidden
-        className="pointer-events-none absolute left-[-9999px] top-0 opacity-0 select-none"
-        style={{ width: "auto", height: 0, overflow: "visible" }}
-      >
-        <div className="flex flex-row justify-start items-center">
-          <InsertMenu
-            compact={false}
-            isUploading={state.ui.isLoading.uploading}
-            location={state.metadata.location}
-            onLocationChange={handleLocationChange}
-            onToggleFocusMode={handleToggleFocusMode}
-            memoName={memoName}
-          />
-        </div>
+      {/* Measure the icon slots without mounting another editor and repeating EXIF work. */}
+      <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute flex w-max gap-2">
+        {["photo", "upload", "voice", "link", "map", "focus"].map((name) => (
+          <span key={name} className={name === "photo" ? "border px-2 md:hidden" : "border px-2"}>
+            <span className="block size-4" />
+          </span>
+        ))}
       </div>
 
       <div ref={leftRef} className="flex flex-row justify-start items-center">

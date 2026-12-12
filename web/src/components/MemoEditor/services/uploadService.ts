@@ -9,10 +9,16 @@ type Session = { id?: string; key?: string; owner: string };
 const sessions = new WeakMap<LocalFile, Session>();
 
 // A resumed selection must match the original bytes, not just its filename and size.
-// Without Web Crypto we still support in-page pause and retry.
+// HTTP origins do not expose Web Crypto in most browsers. Load the portable
+// SHA-256 implementation only for a large upload on such origins.
 async function sessionKey(file: File, owner: string, signal: AbortSignal): Promise<string | undefined> {
-  if (!globalThis.crypto?.subtle || file.size <= CHUNK_SIZE) return;
-  const hash = (bytes: ArrayBuffer) => crypto.subtle.digest("SHA-256", bytes);
+  if (file.size <= CHUNK_SIZE) return;
+  const subtle = globalThis.crypto?.subtle;
+  const portable = subtle ? undefined : (await import("@noble/hashes/sha2.js")).sha256;
+  const hash = async (bytes: ArrayBuffer): Promise<ArrayBuffer> => {
+    if (portable) return new Uint8Array(portable(new Uint8Array(bytes))).buffer;
+    return subtle.digest("SHA-256", bytes);
+  };
   const digests: BlobPart[] = [JSON.stringify([owner, file.name, file.type, file.size])];
   for (let offset = 0; offset < file.size; offset += CHUNK_SIZE) {
     signal.throwIfAborted();

@@ -1,8 +1,7 @@
 import type { Element } from "hast";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import rehypeKatex from "rehype-katex";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkBreaks from "remark-breaks";
@@ -24,9 +23,32 @@ import { TaskListItem } from "./TaskListItem";
 import { TrustedIframe } from "./TrustedIframe";
 import type { MemoContentProps } from "./types";
 
+// Keep the math renderer out of ordinary timelines. Preserve the original
+// Markdown and sanitation pipeline until the optional renderer is ready.
+function useMathRenderer(content: string) {
+  const needed = /\$|\bmath\b/.test(content);
+  const [render, setRender] = useState<typeof import("rehype-katex").default>();
+  useEffect(() => {
+    if (!needed || render) return;
+    let active = true;
+    import("./math")
+      .then((module) => {
+        if (active) setRender(() => module.default);
+      })
+      .catch(() => {}); // The original formula remains readable offline.
+    return () => {
+      active = false;
+    };
+  }, [needed, render]);
+  return needed ? render : undefined;
+}
+
 const MemoContent = (props: MemoContentProps) => {
   const { className, contentClassName, content, onClick, onDoubleClick } = props;
   const t = useTranslate();
+  const math = useMathRenderer(content);
+  const plugins: NonNullable<React.ComponentProps<typeof ReactMarkdown>["rehypePlugins"]> = [rehypeRaw, [rehypeSanitize, SANITIZE_SCHEMA]];
+  if (math) plugins.push([math, { throwOnError: false, strict: false }]);
   const {
     containerRef: memoContentContainerRef,
     mode: showCompactMode,
@@ -52,7 +74,7 @@ const MemoContent = (props: MemoContentProps) => {
       >
         <ReactMarkdown
           remarkPlugins={[remarkDisableSetext, remarkMath, remarkGfm, remarkBreaks, remarkTag, remarkPreserveType]}
-          rehypePlugins={[rehypeRaw, [rehypeSanitize, SANITIZE_SCHEMA], [rehypeKatex, { throwOnError: false, strict: false }]]}
+          rehypePlugins={plugins}
           components={{
             // Child components consume from MemoViewContext directly
             input: ((inputProps: React.ComponentProps<"input"> & { node?: Element }) => {

@@ -1,4 +1,3 @@
-import { LatLng } from "leaflet";
 import { MapPinIcon } from "lucide-react";
 import { useState } from "react";
 import { LocationPicker } from "@/components/map";
@@ -39,7 +38,7 @@ const LocationDisplay = ({ location, className }: LocationDisplayProps) => {
       </PopoverTrigger>
       <PopoverContent align="start">
         <div className="min-w-80 sm:w-lg flex flex-col justify-start items-start">
-          <LocationPicker latlng={new LatLng(location.latitude, location.longitude)} readonly={true} />
+          <LocationPicker latlng={{ lat: location.latitude, lng: location.longitude }} readonly={true} />
         </div>
       </PopoverContent>
     </Popover>

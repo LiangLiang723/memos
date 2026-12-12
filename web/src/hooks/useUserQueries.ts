@@ -55,16 +55,16 @@ export function useShortcuts() {
   });
 }
 
-export function useNotifications() {
+export function useNotifications(includePreview = false) {
   const currentUser = useCurrentUser();
 
   return useQuery({
-    queryKey: userKeys.notifications(),
+    queryKey: [...userKeys.notifications(), currentUser?.name, includePreview],
     queryFn: async () => {
       if (!currentUser?.name) {
         return [];
       }
-      const { notifications } = await userServiceClient.listUserNotifications({ parent: currentUser.name });
+      const { notifications } = await userServiceClient.listUserNotifications({ parent: currentUser.name, includePreview });
       return notifications;
     },
     enabled: !!currentUser?.name,

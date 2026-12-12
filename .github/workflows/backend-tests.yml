@@ -2,9 +2,9 @@ name: Backend Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, my_main]
   pull_request:
-    branches: [main]
+    branches: [main, my_main]
     paths:
       - "go.mod"
       - "go.sum"
@@ -40,7 +40,7 @@ jobs:
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.11.3
+          version: v2.12.1
           args: --timeout=3m
 
   tests:
@@ -76,11 +76,21 @@ jobs:
               ;;
             other)
               go test -v -race -coverprofile=coverage.out -covermode=atomic \
-                ./cmd/... ./internal/... ./proto/...
+                ./cmd/... ./internal/... ./proto/... ./core/...
               ;;
           esac
         env:
-          DRIVER: ${{ matrix.test-group == 'store' && '' || 'sqlite' }}
+          DRIVER: ${{ matrix.test-group != 'store' && 'sqlite' || '' }}
+
+      - name: Test diary queries and transactions on MySQL and PostgreSQL
+        if: matrix.test-group == 'store'
+        run: |
+          DRIVER=mysql go test -count=1 -run '^TestDiary' ./server/router/api/v1/test
+          DRIVER=postgres go test -count=1 -run '^TestDiary' ./server/router/api/v1/test
+
+      - name: Test SQLite inbox compatibility
+        if: matrix.test-group == 'other'
+        run: python3 -m unittest discover -s scripts -p 'test_sqlite_inbox.py'
 
       - name: Upload coverage
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

@@ -10,6 +10,7 @@ import (
 type SSEEventType string
 
 const (
+	SSEEventDiaryChanged       SSEEventType = "diary.changed"
 	SSEEventMemoCreated        SSEEventType = "memo.created"
 	SSEEventMemoUpdated        SSEEventType = "memo.updated"
 	SSEEventMemoDeleted        SSEEventType = "memo.deleted"

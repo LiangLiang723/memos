@@ -538,3 +538,39 @@ func (s *ConnectServiceHandler) DeleteIdentityProvider(ctx context.Context, req 
 	}
 	return connect.NewResponse(resp), nil
 }
+
+// ListDiaryEntries delegates to the authenticated diary service.
+func (s *ConnectServiceHandler) ListDiaryEntries(ctx context.Context, req *connect.Request[v1pb.ListDiaryEntriesRequest]) (*connect.Response[v1pb.ListDiaryEntriesResponse], error) {
+	resp, err := s.APIV1Service.ListDiaryEntries(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// GetStorageUsage delegates to the authenticated diary service.
+func (s *ConnectServiceHandler) GetStorageUsage(ctx context.Context, req *connect.Request[v1pb.GetStorageUsageRequest]) (*connect.Response[v1pb.GetStorageUsageResponse], error) {
+	resp, err := s.APIV1Service.GetStorageUsage(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// BatchUpdateDiaryEntries delegates to the authenticated diary service.
+func (s *ConnectServiceHandler) BatchUpdateDiaryEntries(ctx context.Context, req *connect.Request[v1pb.BatchUpdateDiaryEntriesRequest]) (*connect.Response[v1pb.BatchUpdateDiaryEntriesResponse], error) {
+	resp, err := s.APIV1Service.BatchUpdateDiaryEntries(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// ImportMemoArchive delegates to the authenticated diary service.
+func (s *ConnectServiceHandler) ImportMemoArchive(ctx context.Context, req *connect.Request[v1pb.ImportMemoArchiveRequest]) (*connect.Response[v1pb.ImportMemoArchiveResponse], error) {
+	resp, err := s.APIV1Service.ImportMemoArchive(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}

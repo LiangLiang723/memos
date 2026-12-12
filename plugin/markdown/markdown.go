@@ -2,6 +2,7 @@ package markdown
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -386,36 +387,37 @@ func (s *service) ExtractAll(content []byte) (*ExtractedData, error) {
 	return data, nil
 }
 
-// RenameTag renames all occurrences of oldTag to newTag in content.
+// RenameTag rewrites only the source spans of parsed tags. Rendering the
+// entire syntax tree could inadvertently reformat unrelated Markdown.
 func (s *service) RenameTag(content []byte, oldTag, newTag string) (string, error) {
 	root, err := s.parse(content)
 	if err != nil {
 		return "", err
 	}
-
-	// Walk the AST to find and rename tag nodes
+	var out strings.Builder
+	cursor := 0
 	err = gast.Walk(root, func(n gast.Node, entering bool) (gast.WalkStatus, error) {
-		if !entering {
+		tag, ok := n.(*mast.TagNode)
+		if !entering || !ok || string(tag.Tag) != oldTag {
 			return gast.WalkContinue, nil
 		}
-
-		// Check for custom TagNode and rename if it matches
-		if tagNode, ok := n.(*mast.TagNode); ok {
-			if string(tagNode.Tag) == oldTag {
-				tagNode.Tag = []byte(newTag)
-			}
+		end := tag.Start + 1 + len(tag.Tag)
+		if tag.Start < cursor || end > len(content) || string(content[tag.Start:end]) != "#"+oldTag {
+			return gast.WalkStop, errors.New("tag offset mismatch")
 		}
-
+		out.Write(content[cursor:tag.Start])
+		if newTag != "" {
+			out.WriteByte('#')
+			out.WriteString(newTag)
+		}
+		cursor = end
 		return gast.WalkContinue, nil
 	})
-
 	if err != nil {
 		return "", err
 	}
-
-	// Render back to markdown using the already-parsed AST
-	mdRenderer := renderer.NewMarkdownRenderer()
-	return mdRenderer.Render(root, content), nil
+	out.Write(content[cursor:])
+	return out.String(), nil
 }
 
 // uniquePreserveCase returns unique strings from input while preserving case.

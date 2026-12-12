@@ -35,6 +35,7 @@ func (s *ConnectServiceHandler) RegisterConnectHandlers(mux *http.ServeMux, opts
 		handler http.Handler
 	}{
 		wrap(apiv1connect.NewInstanceServiceHandler(s, opts...)),
+		wrap(apiv1connect.NewDiaryServiceHandler(s, append(opts, connect.WithReadMaxBytes(uploadRequestLimit))...)),
 		wrap(apiv1connect.NewAuthServiceHandler(s, opts...)),
 		wrap(apiv1connect.NewUserServiceHandler(s, opts...)),
 		wrap(apiv1connect.NewMemoServiceHandler(s, opts...)),

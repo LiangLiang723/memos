@@ -95,7 +95,9 @@ func (w *Writer) WriteAttachment(path string, content io.Reader) (string, int64,
 	if !strings.HasPrefix(path, AttachmentsDir) {
 		return "", 0, errors.Errorf("attachment entry %q must be under %s", path, AttachmentsDir)
 	}
-	entry, err := w.create(path, zip.Deflate)
+	// Photos, audio and video are already compressed. Keeping original bytes also
+	// prevents highly repetitive binaries from tripping our ZIP expansion limit.
+	entry, err := w.create(path, zip.Store)
 	if err != nil {
 		return "", 0, err
 	}

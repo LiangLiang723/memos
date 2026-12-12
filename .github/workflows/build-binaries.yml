@@ -149,6 +149,7 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           GOARM: ${{ matrix.goarm }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           CGO_ENABLED: "0"
         run: |
           # Determine output binary name
@@ -162,7 +163,7 @@ jobs:
           # Build static binary with optimizations
           go build \
             -trimpath \
-            -ldflags="-s -w -extldflags '-static'" \
+            -ldflags="-s -w -X github.com/usememos/memos/internal/version.Edition=${VERSION} -extldflags '-static'" \
             -tags netgo,osusergo \
             -o "build/${OUTPUT_NAME}" \
             ./cmd/memos

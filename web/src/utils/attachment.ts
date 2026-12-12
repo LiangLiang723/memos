@@ -8,7 +8,7 @@ export const getAttachmentUrl = (attachment: Attachment) => {
   return `${window.location.origin}/file/${attachment.name}/${encodeURIComponent(attachment.filename)}`;
 };
 
-export const getAttachmentThumbnailUrl = (attachment: Attachment) => {
+export const getAttachmentThumbnailUrl = (attachment: Pick<Attachment, "name" | "filename">) => {
   return `${window.location.origin}/file/${attachment.name}/${encodeURIComponent(attachment.filename)}?thumbnail=true`;
 };
 

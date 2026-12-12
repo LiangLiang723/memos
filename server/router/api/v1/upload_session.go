@@ -265,4 +265,5 @@ func (m *uploadSessions[T]) close() {
 // Call it after draining HTTP requests during server shutdown.
 func (s *APIV1Service) CloseUploads() {
 	s.attachmentUploads.close()
+	s.importUploads.close()
 }

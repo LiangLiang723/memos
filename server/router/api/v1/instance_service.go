@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/usememos/memos/internal/version"
 	v1pb "github.com/usememos/memos/proto/gen/api/v1"
 	storepb "github.com/usememos/memos/proto/gen/store"
 	"github.com/usememos/memos/store"
@@ -30,10 +31,11 @@ func (s *APIV1Service) GetInstanceProfile(ctx context.Context, _ *v1pb.GetInstan
 	}
 
 	instanceProfile := &v1pb.InstanceProfile{
-		Version:     s.Profile.Version,
-		Demo:        s.Profile.Demo,
-		InstanceUrl: s.Profile.InstanceURL,
-		Admin:       admin, // nil when not initialized
+		Version:        s.Profile.Version,
+		EditionVersion: version.Edition,
+		Demo:           s.Profile.Demo,
+		InstanceUrl:    s.Profile.InstanceURL,
+		Admin:          admin, // nil when not initialized
 	}
 	return instanceProfile, nil
 }

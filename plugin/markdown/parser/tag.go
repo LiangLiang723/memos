@@ -77,7 +77,7 @@ func isValidTagRune(r rune) bool {
 //   - Maximum length: 100 runes (Unicode characters)
 //   - Stops at: whitespace, punctuation, or other invalid characters
 func (*tagParser) Parse(_ gast.Node, block text.Reader, _ parser.Context) gast.Node {
-	line, _ := block.PeekLine()
+	line, segment := block.PeekLine()
 
 	// Must start with #
 	if len(line) == 0 || line[0] != '#' {
@@ -143,7 +143,7 @@ func (*tagParser) Parse(_ gast.Node, block text.Reader, _ parser.Context) gast.N
 
 	// Create node
 	node := &mast.TagNode{
-		Tag: tagCopy,
+		Tag: tagCopy, Start: segment.Start,
 	}
 
 	return node

@@ -1,5 +1,4 @@
 import * as exifr from "exifr";
-import { LatLng } from "leaflet";
 import { DownloadIcon, InfoIcon, PlayIcon, Volume2, VolumeX, X } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -803,7 +802,7 @@ function PreviewImageDialog({ open, onOpenChange, imgUrls = [], mediaItems, init
                     readableDetails.latitude !== undefined &&
                     readableDetails.longitude !== undefined && (
                       <div className="overflow-hidden rounded-lg border border-border/40">
-                        <LocationPicker latlng={new LatLng(readableDetails.latitude, readableDetails.longitude)} readonly={true} />
+                        <LocationPicker latlng={{ lat: readableDetails.latitude, lng: readableDetails.longitude }} readonly={true} />
                       </div>
                     )}
                 </div>

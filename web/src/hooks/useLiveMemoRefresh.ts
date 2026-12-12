@@ -4,6 +4,7 @@ import { getAccessToken } from "@/auth-state";
 import { useAuth } from "@/contexts/AuthContext";
 import { memoKeys } from "@/hooks/useMemoQueries";
 import { userKeys } from "@/hooks/useUserQueries";
+import type { ListMemoCommentsResponse } from "@/types/proto/api/v1/memo_service_pb";
 
 /**
  * Reconnection parameters for SSE connection.
@@ -180,25 +181,46 @@ interface SSEChangeEvent {
 }
 
 function handleSSEEvent(event: SSEChangeEvent, queryClient: ReturnType<typeof useQueryClient>) {
+  // A first reply can create a previously empty thread. Refresh only its
+  // parent list and the cached lists that actually contain that parent.
+  const refreshThreads = () =>
+    queryClient.invalidateQueries({
+      queryKey: memoKeys.threads(),
+      predicate: (query) => {
+        const data = query.state.data as ListMemoCommentsResponse | undefined;
+        return query.queryKey[2] === event.name || !!data?.memos.some((memo) => memo.name === event.name);
+      },
+    });
   switch (event.type) {
+    case "diary.changed":
+      queryClient.invalidateQueries({ queryKey: memoKeys.all });
+      queryClient.invalidateQueries({ queryKey: userKeys.stats() });
+      queryClient.invalidateQueries({ queryKey: userKeys.notifications() });
+      queryClient.invalidateQueries({ queryKey: ["storage-usage"] });
+      break;
     case "memo.created":
       queryClient.invalidateQueries({ queryKey: memoKeys.lists() });
       queryClient.invalidateQueries({ queryKey: userKeys.stats() });
       break;
 
     case "memo.updated":
+      refreshThreads();
+      queryClient.invalidateQueries({ queryKey: userKeys.notifications() });
       queryClient.invalidateQueries({ queryKey: memoKeys.detail(event.name) });
       queryClient.invalidateQueries({ queryKey: memoKeys.lists() });
       break;
 
     case "memo.deleted":
+      refreshThreads();
+      queryClient.invalidateQueries({ queryKey: userKeys.notifications() });
       queryClient.removeQueries({ queryKey: memoKeys.detail(event.name) });
       queryClient.invalidateQueries({ queryKey: memoKeys.lists() });
       queryClient.invalidateQueries({ queryKey: userKeys.stats() });
       break;
 
     case "memo.comment.created":
-      queryClient.invalidateQueries({ queryKey: memoKeys.comments(event.name) });
+      queryClient.invalidateQueries({ queryKey: userKeys.notifications() });
+      refreshThreads();
       queryClient.invalidateQueries({ queryKey: memoKeys.detail(event.name) });
       break;
 

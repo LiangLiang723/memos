@@ -24,6 +24,7 @@ import (
 
 type APIV1Service struct {
 	v1pb.UnimplementedInstanceServiceServer
+	v1pb.UnimplementedDiaryServiceServer
 	v1pb.UnimplementedAuthServiceServer
 	v1pb.UnimplementedUserServiceServer
 	v1pb.UnimplementedMemoServiceServer
@@ -37,6 +38,7 @@ type APIV1Service struct {
 	accountMu         sync.Mutex // protect first/last administrator transitions
 	migrationMu       sync.Mutex
 	attachmentUploads uploadSessions[attachmentUploadState]
+	importUploads     uploadSessions[importState]
 	Secret            string
 	Profile           *profile.Profile
 	Store             *store.Store
@@ -100,6 +102,9 @@ func (s *APIV1Service) RegisterGateway(ctx context.Context, echoServer *echo.Ech
 	gwMux := runtime.NewServeMux(
 		runtime.WithMiddlewares(gatewayAuthMiddleware),
 	)
+	if err := v1pb.RegisterDiaryServiceHandlerServer(ctx, gwMux, s); err != nil {
+		return err
+	}
 	if err := v1pb.RegisterInstanceServiceHandlerServer(ctx, gwMux, s); err != nil {
 		return err
 	}
@@ -209,8 +214,11 @@ func requestPeer(ctx context.Context) string {
 // Client-provided forwarding headers are not an authentication boundary.
 func prepareAPIRequest(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v1/attachments:upload" || r.URL.Path == "/memos.api.v1.AttachmentService/UploadAttachment" {
+		switch r.URL.Path {
+		case "/api/v1/attachments:upload", "/memos.api.v1.AttachmentService/UploadAttachment", "/api/v1/diary:import", "/memos.api.v1.DiaryService/ImportMemoArchive":
 			r.Body = http.MaxBytesReader(w, r.Body, uploadRequestLimit)
+		default:
+			// All other RPCs keep their configured transport limit.
 		}
 		host, _, err := net.SplitHostPort(r.RemoteAddr)
 		if err != nil {

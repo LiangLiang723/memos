@@ -343,6 +343,128 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /api/v1/diary/entries:
+        get:
+            tags:
+                - DiaryService
+            description: Lists lightweight journal entries, excluding comments.
+            operationId: DiaryService_ListDiaryEntries
+            parameters:
+                - name: startTime
+                  in: query
+                  description: Inclusive start and exclusive end, computed in the viewer's local timezone.
+                  schema:
+                    type: string
+                    format: date-time
+                - name: endTime
+                  in: query
+                  schema:
+                    type: string
+                    format: date-time
+                - name: byUpdate
+                  in: query
+                  schema:
+                    type: boolean
+                - name: archived
+                  in: query
+                  schema:
+                    type: boolean
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListDiaryEntriesResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/v1/diary/entries:batchUpdate:
+        post:
+            tags:
+                - DiaryService
+            description: Changes up to 100 of the caller's top-level entries atomically.
+            operationId: DiaryService_BatchUpdateDiaryEntries
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/BatchUpdateDiaryEntriesRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BatchUpdateDiaryEntriesResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/v1/diary/storage:
+        get:
+            tags:
+                - DiaryService
+            description: Reports attachment sizes for this user or, for administrators, the instance.
+            operationId: DiaryService_GetStorageUsage
+            parameters:
+                - name: instance
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetStorageUsageResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/v1/diary:import:
+        post:
+            tags:
+                - DiaryService
+            description: Imports one account export. Administrators must preview before committing.
+            operationId: DiaryService_ImportMemoArchive
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ImportMemoArchiveRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ImportMemoArchiveResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /api/v1/identity-providers:
         get:
             tags:
@@ -1174,18 +1296,28 @@ paths:
             parameters:
                 - name: pageSize
                   in: query
-                  description: "Optional. The maximum number of users to return.\r\n The service may return fewer than this value.\r\n If unspecified, at most 50 users will be returned.\r\n The maximum value is 1000; values above 1000 will be coerced to 1000."
+                  description: |-
+                    Optional. The maximum number of users to return.
+                     The service may return fewer than this value.
+                     If unspecified, at most 50 users will be returned.
+                     The maximum value is 1000; values above 1000 will be coerced to 1000.
                   schema:
                     type: integer
                     format: int32
                 - name: pageToken
                   in: query
-                  description: "Optional. A page token, received from a previous `ListUsers` call.\r\n Provide this to retrieve the subsequent page."
+                  description: |-
+                    Optional. A page token, received from a previous `ListUsers` call.
+                     Provide this to retrieve the subsequent page.
                   schema:
                     type: string
                 - name: filter
                   in: query
-                  description: "Optional. Filter to apply to the list results.\r\n Example: \"username == 'steven'\"\r\n Supported operators: ==\r\n Supported fields: username"
+                  description: |-
+                    Optional. Filter to apply to the list results.
+                     Example: "username == 'steven'"
+                     Supported operators: ==
+                     Supported fields: username
                   schema:
                     type: string
                 - name: showDeleted
@@ -1214,7 +1346,10 @@ paths:
             parameters:
                 - name: userId
                   in: query
-                  description: "Optional. The user ID to use for this user.\r\n If empty, a unique ID will be generated.\r\n Must match the pattern [a-z0-9-]+"
+                  description: |-
+                    Optional. The user ID to use for this user.
+                     If empty, a unique ID will be generated.
+                     Must match the pattern [a-z0-9-]+
                   schema:
                     type: string
                 - name: validateOnly
@@ -1224,7 +1359,9 @@ paths:
                     type: boolean
                 - name: requestId
                   in: query
-                  description: "Optional. An idempotency token that can be used to ensure that multiple\r\n requests to create a user have the same result."
+                  description: |-
+                    Optional. An idempotency token that can be used to ensure that multiple
+                     requests to create a user have the same result.
                   schema:
                     type: string
             requestBody:
@@ -1250,7 +1387,11 @@ paths:
         get:
             tags:
                 - UserService
-            description: "GetUser gets a user by ID or username.\r\n Supports both numeric IDs and username strings:\r\n   - users/{id}       (e.g., users/101)\r\n   - users/{username} (e.g., users/steven)"
+            description: |-
+                GetUser gets a user by ID or username.
+                 Supports both numeric IDs and username strings:
+                   - users/{id}       (e.g., users/101)
+                   - users/{username} (e.g., users/steven)
             operationId: UserService_GetUser
             parameters:
                 - name: user
@@ -1261,7 +1402,9 @@ paths:
                     type: string
                 - name: readMask
                   in: query
-                  description: "Optional. The fields to return in the response.\r\n If not specified, all fields are returned."
+                  description: |-
+                    Optional. The fields to return in the response.
+                     If not specified, all fields are returned.
                   schema:
                     type: string
                     format: field-mask
@@ -1373,6 +1516,10 @@ paths:
                   in: query
                   schema:
                     type: string
+                - name: includePreview
+                  in: query
+                  schema:
+                    type: boolean
             responses:
                 "200":
                     description: OK
@@ -1461,7 +1608,9 @@ paths:
         get:
             tags:
                 - UserService
-            description: "ListPersonalAccessTokens returns a list of Personal Access Tokens (PATs) for a user.\r\n PATs are long-lived tokens for API/script access, distinct from short-lived JWT access tokens."
+            description: |-
+                ListPersonalAccessTokens returns a list of Personal Access Tokens (PATs) for a user.
+                 PATs are long-lived tokens for API/script access, distinct from short-lived JWT access tokens.
             operationId: UserService_ListPersonalAccessTokens
             parameters:
                 - name: user
@@ -1497,7 +1646,9 @@ paths:
         post:
             tags:
                 - UserService
-            description: "CreatePersonalAccessToken creates a new Personal Access Token for a user.\r\n The token value is only returned once upon creation."
+            description: |-
+                CreatePersonalAccessToken creates a new Personal Access Token for a user.
+                 The token value is only returned once upon creation.
             operationId: UserService_CreatePersonalAccessToken
             parameters:
                 - name: user
@@ -1569,13 +1720,19 @@ paths:
                     type: string
                 - name: pageSize
                   in: query
-                  description: "Optional. The maximum number of settings to return.\r\n The service may return fewer than this value.\r\n If unspecified, at most 50 settings will be returned.\r\n The maximum value is 1000; values above 1000 will be coerced to 1000."
+                  description: |-
+                    Optional. The maximum number of settings to return.
+                     The service may return fewer than this value.
+                     If unspecified, at most 50 settings will be returned.
+                     The maximum value is 1000; values above 1000 will be coerced to 1000.
                   schema:
                     type: integer
                     format: int32
                 - name: pageToken
                   in: query
-                  description: "Optional. A page token, received from a previous `ListUserSettings` call.\r\n Provide this to retrieve the subsequent page."
+                  description: |-
+                    Optional. A page token, received from a previous `ListUserSettings` call.
+                     Provide this to retrieve the subsequent page.
                   schema:
                     type: string
             responses:
@@ -2102,6 +2259,34 @@ components:
                     description: |-
                         Optional. The related memo. Refer to `Memo.name`.
                          Format: memos/{memo}
+        BatchUpdateDiaryEntriesRequest:
+            type: object
+            properties:
+                names:
+                    type: array
+                    items:
+                        type: string
+                    description: Resource names in the form memos/{uid}.
+                action:
+                    enum:
+                        - ACTION_UNSPECIFIED
+                        - ARCHIVE
+                        - RESTORE
+                        - ADD_TAG
+                        - REMOVE_TAG
+                        - RENAME_TAG
+                    type: string
+                    format: enum
+                tag:
+                    type: string
+                newTag:
+                    type: string
+        BatchUpdateDiaryEntriesResponse:
+            type: object
+            properties:
+                changed:
+                    type: integer
+                    format: int32
         CreatePersonalAccessTokenRequest:
             required:
                 - parent
@@ -2109,7 +2294,9 @@ components:
             properties:
                 parent:
                     type: string
-                    description: "Required. The parent resource where this token will be created.\r\n Format: users/{user}"
+                    description: |-
+                        Required. The parent resource where this token will be created.
+                         Format: users/{user}
                 description:
                     type: string
                     description: Optional. Description of the personal access token.
@@ -2126,7 +2313,45 @@ components:
                     description: The personal access token metadata.
                 token:
                     type: string
-                    description: "The actual token value - only returned on creation.\r\n This is the only time the token value will be visible."
+                    description: |-
+                        The actual token value - only returned on creation.
+                         This is the only time the token value will be visible.
+        DiaryEntry:
+            type: object
+            properties:
+                name:
+                    type: string
+                createTime:
+                    type: string
+                    format: date-time
+                updateTime:
+                    type: string
+                    format: date-time
+                excerpt:
+                    type: string
+                tags:
+                    type: array
+                    items:
+                        type: string
+                place:
+                    type: string
+                media:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DiaryMedia'
+                hidden:
+                    type: boolean
+                    description: NSFW entries contribute to counts but never expose a card preview.
+        DiaryMedia:
+            type: object
+            properties:
+                name:
+                    type: string
+                filename:
+                    type: string
+                type:
+                    type: string
+            description: Only the metadata needed to link to the original media.
         FieldMapping:
             type: object
             properties:
@@ -2155,6 +2380,32 @@ components:
                     allOf:
                         - $ref: '#/components/schemas/User'
                     description: The authenticated user's information.
+        GetStorageUsageResponse:
+            type: object
+            properties:
+                categories:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GetStorageUsageResponse_Category'
+                unlinkedCount:
+                    type: string
+                unlinkedBytes:
+                    type: string
+                availableBytes:
+                    type: string
+                    description: Space on the data volume. Only returned for instance requests.
+                capacityBytes:
+                    type: string
+        GetStorageUsageResponse_Category:
+            type: object
+            properties:
+                kind:
+                    type: string
+                    description: One of image, video, audio or other.
+                count:
+                    type: string
+                bytes:
+                    type: string
         GoogleProtobufAny:
             type: object
             properties:
@@ -2195,6 +2446,72 @@ components:
             properties:
                 oauth2Config:
                     $ref: '#/components/schemas/OAuth2Config'
+        ImportMemoArchiveRequest:
+            type: object
+            properties:
+                action:
+                    enum:
+                        - ACTION_UNSPECIFIED
+                        - OPEN
+                        - WRITE
+                        - PREVIEW
+                        - COMMIT
+                        - CANCEL
+                    type: string
+                    format: enum
+                target:
+                    type: string
+                    description: 'Required on OPEN. Format: users/{id}.'
+                totalSize:
+                    type: string
+                uploadId:
+                    type: string
+                    description: Returned by OPEN, bound to the authenticated administrator.
+                writeOffset:
+                    type: string
+                data:
+                    type: string
+                    format: bytes
+                keepVisibility:
+                    type: boolean
+                    description: Explicit opt-in when importing public or protected memos. Defaults to private.
+        ImportMemoArchiveResponse:
+            type: object
+            properties:
+                uploadId:
+                    type: string
+                committedSize:
+                    type: string
+                maxChunkSize:
+                    type: integer
+                    format: int32
+                account:
+                    type: string
+                memos:
+                    type: integer
+                    format: int32
+                attachments:
+                    type: integer
+                    format: int32
+                attachmentBytes:
+                    type: string
+                skipped:
+                    type: integer
+                    format: int32
+                comments:
+                    type: integer
+                    format: int32
+                missingParents:
+                    type: integer
+                    format: int32
+                nonPrivate:
+                    type: integer
+                    format: int32
+                committed:
+                    type: boolean
+                warnings:
+                    type: integer
+                    format: int32
         InstanceProfile:
             type: object
             properties:
@@ -2213,6 +2530,9 @@ components:
                     description: |-
                         The first administrator who set up this instance.
                          When null, instance requires initial setup (creating the first admin account).
+                editionVersion:
+                    type: string
+                    description: Version of the enhanced distribution, independent of the core database version.
             description: Instance profile message containing basic instance information.
         InstanceSetting:
             type: object
@@ -2349,6 +2669,15 @@ components:
                     type: integer
                     description: The total count of attachments (may be approximate).
                     format: int32
+        ListDiaryEntriesResponse:
+            type: object
+            properties:
+                entries:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DiaryEntry'
+                nextPageToken:
+                    type: string
         ListIdentityProvidersResponse:
             type: object
             properties:
@@ -2462,7 +2791,9 @@ components:
                     description: The list of user settings.
                 nextPageToken:
                     type: string
-                    description: "A token that can be sent as `page_token` to retrieve the next page.\r\n If this field is omitted, there are no subsequent pages."
+                    description: |-
+                        A token that can be sent as `page_token` to retrieve the next page.
+                         If this field is omitted, there are no subsequent pages.
                 totalSize:
                     type: integer
                     description: The total count of settings (may be approximate).
@@ -2486,7 +2817,9 @@ components:
                     description: The list of users.
                 nextPageToken:
                     type: string
-                    description: "A token that can be sent as `page_token` to retrieve the next page.\r\n If this field is omitted, there are no subsequent pages."
+                    description: |-
+                        A token that can be sent as `page_token` to retrieve the next page.
+                         If this field is omitted, there are no subsequent pages.
                 totalSize:
                     type: integer
                     description: The total count of users (may be approximate).
@@ -2820,7 +3153,9 @@ components:
             properties:
                 name:
                     type: string
-                    description: "The resource name of the personal access token.\r\n Format: users/{user}/personalAccessTokens/{personal_access_token}"
+                    description: |-
+                        The resource name of the personal access token.
+                         Format: users/{user}/personalAccessTokens/{personal_access_token}
                 description:
                     type: string
                     description: The description of the token.
@@ -2838,7 +3173,9 @@ components:
                     type: string
                     description: Output only. The last used timestamp.
                     format: date-time
-            description: "PersonalAccessToken represents a long-lived token for API/script access.\r\n PATs are distinct from short-lived JWT access tokens used for session authentication."
+            description: |-
+                PersonalAccessToken represents a long-lived token for API/script access.
+                 PATs are distinct from short-lived JWT access tokens used for session authentication.
         Reaction:
             required:
                 - contentId
@@ -3102,7 +3439,9 @@ components:
             properties:
                 name:
                     type: string
-                    description: "The resource name of the user.\r\n Format: users/{user}"
+                    description: |-
+                        The resource name of the user.
+                         Format: users/{user}
                 role:
                     enum:
                         - ROLE_UNSPECIFIED
@@ -3154,11 +3493,15 @@ components:
                 name:
                     readOnly: true
                     type: string
-                    description: "The resource name of the notification.\r\n Format: users/{user}/notifications/{notification}"
+                    description: |-
+                        The resource name of the notification.
+                         Format: users/{user}/notifications/{notification}
                 sender:
                     readOnly: true
                     type: string
-                    description: "The sender of the notification.\r\n Format: users/{user}"
+                    description: |-
+                        The sender of the notification.
+                         Format: users/{user}
                 status:
                     enum:
                         - STATUS_UNSPECIFIED
@@ -3184,12 +3527,35 @@ components:
                     type: integer
                     description: The activity ID associated with this notification.
                     format: int32
+                preview:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/UserNotification_CommentPreview'
+                    description: Requested preview, filtered using the viewer's current permissions.
+        UserNotification_CommentPreview:
+            type: object
+            properties:
+                original:
+                    type: string
+                originalExcerpt:
+                    type: string
+                comment:
+                    type: string
+                commentExcerpt:
+                    type: string
+                senderName:
+                    type: string
+                senderAvatarUrl:
+                    type: string
         UserSetting:
             type: object
             properties:
                 name:
                     type: string
-                    description: "The name of the user setting.\r\n Format: users/{user}/settings/{setting}, {setting} is the key for the setting.\r\n For example, \"users/123/settings/GENERAL\" for general settings."
+                    description: |-
+                        The name of the user setting.
+                         Format: users/{user}/settings/{setting}, {setting} is the key for the setting.
+                         For example, "users/123/settings/GENERAL" for general settings.
                 generalSetting:
                     $ref: '#/components/schemas/UserSetting_GeneralSetting'
                 webhooksSetting:
@@ -3206,7 +3572,10 @@ components:
                     description: The default visibility of the memo.
                 theme:
                     type: string
-                    description: "The preferred theme of the user.\r\n This references a CSS file in the web/public/themes/ directory.\r\n If not set, the default theme will be used."
+                    description: |-
+                        The preferred theme of the user.
+                         This references a CSS file in the web/public/themes/ directory.
+                         If not set, the default theme will be used.
                 commentDefaultVisibility:
                     type: string
                     description: The default visibility of the memo comments.
@@ -3225,7 +3594,9 @@ components:
             properties:
                 name:
                     type: string
-                    description: "The resource name of the user whose stats these are.\r\n Format: users/{user}"
+                    description: |-
+                        The resource name of the user whose stats these are.
+                         Format: users/{user}
                 memoDisplayTimestamps:
                     type: array
                     items:
@@ -3273,7 +3644,9 @@ components:
             properties:
                 name:
                     type: string
-                    description: "The name of the webhook.\r\n Format: users/{user}/webhooks/{webhook}"
+                    description: |-
+                        The name of the webhook.
+                         Format: users/{user}/webhooks/{webhook}
                 url:
                     type: string
                     description: The URL to send the webhook to.
@@ -3304,6 +3677,8 @@ tags:
     - name: ActivityService
     - name: AttachmentService
     - name: AuthService
+    - name: DiaryService
+      description: DiaryService provides account-scoped views and bulk operations.
     - name: IdentityProviderService
     - name: InstanceService
     - name: MemoService

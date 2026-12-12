@@ -2,9 +2,9 @@ name: Frontend Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, my_main]
   pull_request:
-    branches: [main]
+    branches: [main, my_main]
     paths:
       - "web/**"
 
@@ -43,6 +43,10 @@ jobs:
       - name: Run lint
         working-directory: web
         run: pnpm lint
+
+      - name: Check diary date and privacy rules
+        working-directory: web
+        run: pnpm test
 
   build:
     name: Build

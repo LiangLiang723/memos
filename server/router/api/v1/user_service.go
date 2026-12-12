@@ -1303,6 +1303,32 @@ func (s *APIV1Service) ListUserNotifications(ctx context.Context, request *v1pb.
 		return nil, status.Errorf(codes.PermissionDenied, "permission denied")
 	}
 
+	if request.IncludePreview {
+		items, err := s.Store.ListInboxPreviews(ctx, userID)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "failed to load notification previews")
+		}
+		response := &v1pb.ListUserNotificationsResponse{Notifications: make([]*v1pb.UserNotification, 0, len(items))}
+		for i := range items {
+			item := &items[i]
+			n, err := s.convertInboxToUserNotification(ctx, &item.Inbox)
+			if err != nil {
+				return nil, status.Errorf(codes.Internal, "failed to read notification")
+			}
+			n.Preview = &v1pb.UserNotification_CommentPreview{
+				SenderName: item.SenderName, SenderAvatarUrl: item.SenderAvatar,
+				OriginalExcerpt: item.OriginalExcerpt, CommentExcerpt: item.CommentExcerpt,
+			}
+			if item.OriginalUID != "" {
+				n.Preview.Original = MemoNamePrefix + item.OriginalUID
+			}
+			if item.CommentUID != "" {
+				n.Preview.Comment = MemoNamePrefix + item.CommentUID
+			}
+			response.Notifications = append(response.Notifications, n)
+		}
+		return response, nil
+	}
 	// Fetch inbox items from storage
 	// Filter at database level to only include MEMO_COMMENT notifications (ignore legacy VERSION_UPDATE entries)
 	memoCommentType := storepb.InboxMessage_MEMO_COMMENT

@@ -39,6 +39,10 @@ type Attachment struct {
 
 	// Composed field
 	MemoUID *string
+	// Loaded by the file service alongside the original attachment row.
+	MemoCreatorID  int32
+	MemoVisibility Visibility
+	MemoStatus     RowStatus
 }
 
 // ThumbnailCacheFolder is reserved for derived attachment previews.
@@ -50,10 +54,11 @@ func (a *Attachment) ThumbnailPath(dir string) string {
 }
 
 type FindAttachment struct {
-	GetBlob   bool
-	ID        *int32
-	UID       *string
-	CreatorID *int32
+	IncludeMemoAccess bool
+	GetBlob           bool
+	ID                *int32
+	UID               *string
+	CreatorID         *int32
 	// ViewerID filters by memo visibility or ownership before pagination.
 	ViewerID       *int32
 	Filename       *string

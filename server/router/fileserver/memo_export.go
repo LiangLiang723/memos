@@ -2,6 +2,7 @@ package fileserver
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"io"
 	"log/slog"
@@ -233,13 +234,41 @@ func (s *FileServerService) openAttachmentContent(ctx context.Context, a *store.
 	return s.getAttachmentReader(ctx, a)
 }
 
+// preparedExport lets the browser stream a large private archive to disk even
+// when the File System Access API is unavailable. The opaque ID only selects
+// a file. Download still requires the original administrator's active login.
+type preparedExport struct {
+	id             string
+	viewer, target int32
+	filename       string
+	file           *os.File
+}
+
+func (s *FileServerService) discardExport(f *os.File) {
+	_ = f.Close()
+	_ = os.Remove(f.Name())
+	s.exporting.Store(false)
+}
+
+func (s *FileServerService) expireExport(job *preparedExport) {
+	if s.prepared.CompareAndSwap(job, nil) {
+		s.discardExport(job.file)
+	}
+}
+
 // serveMemoExport stages one private archive at a time. An unavailable file
 // must not leave the user with a truncated ZIP and an HTTP success response.
 func (s *FileServerService) serveMemoExport(c *echo.Context) error {
 	req := c.Request()
 	ctx := req.Context()
 	c.Response().Header().Set("Cache-Control", "private, no-store")
-	viewer, err := s.authenticator.AuthenticateToUser(ctx, req.Header.Get("Authorization"), req.Header.Get("Cookie"))
+	prepare := req.Method == http.MethodPost
+	cookie := req.Header.Get("Cookie")
+	if prepare {
+		// Require an explicit bearer credential before starting a staged download.
+		cookie = ""
+	}
+	viewer, err := s.authenticator.AuthenticateToUser(ctx, req.Header.Get("Authorization"), cookie)
 	if err != nil || viewer == nil {
 		return echo.NewHTTPError(http.StatusUnauthorized, "authentication required")
 	}
@@ -254,16 +283,34 @@ func (s *FileServerService) serveMemoExport(c *echo.Context) error {
 	if user == nil {
 		return echo.NewHTTPError(http.StatusNotFound, "account not found")
 	}
+	if prepare {
+		browser, err := s.authenticator.AuthenticateToUser(ctx, "", req.Header.Get("Cookie"))
+		if err != nil || browser == nil || browser.ID != viewer.ID {
+			return echo.NewHTTPError(http.StatusPreconditionFailed, "matching browser login required")
+		}
+	} else if req.URL.Query().Has("prepared") {
+		job := s.prepared.Load()
+		if job == nil || job.id != c.QueryParam("prepared") || job.viewer != viewer.ID ||
+			job.target != user.ID || !s.prepared.CompareAndSwap(job, nil) {
+			return echo.NewHTTPError(http.StatusNotFound, "export unavailable")
+		}
+		defer s.discardExport(job.file)
+		return downloadExport(c, job.filename, job.file)
+	}
 	if !s.exporting.CompareAndSwap(false, true) {
 		return echo.NewHTTPError(http.StatusTooManyRequests, "another export is running")
 	}
-	defer s.exporting.Store(false)
 	file, err := os.CreateTemp("", "memos-export-*.zip")
 	if err != nil {
+		s.exporting.Store(false)
 		return echo.NewHTTPError(http.StatusInternalServerError, "cannot prepare export")
 	}
-	defer os.Remove(file.Name())
-	defer file.Close()
+	held := false
+	defer func() {
+		if !held {
+			s.discardExport(file)
+		}
+	}()
 	now := time.Now().UTC()
 	if err := s.writeMemoExport(ctx, user, file, now); err != nil {
 		slog.Warn("memo export failed", "user_id", user.ID, "error", err)
@@ -273,10 +320,25 @@ func (s *FileServerService) serveMemoExport(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "cannot read export")
 	}
 	filename := fmt.Sprintf("memos-%d-%s.zip", user.ID, now.Format("20060102-150405"))
+	if prepare {
+		job := &preparedExport{id: rand.Text(), viewer: viewer.ID, target: user.ID, filename: filename, file: file}
+		held = true
+		s.prepared.Store(job)
+		time.AfterFunc(time.Minute, func() { s.expireExport(job) })
+		if err := c.JSON(http.StatusOK, map[string]string{"id": job.id}); err != nil {
+			s.expireExport(job)
+			return err
+		}
+		return nil
+	}
+	return downloadExport(c, filename, file)
+}
+
+func downloadExport(c *echo.Context, filename string, file *os.File) error {
 	header := c.Response().Header()
 	header.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	header.Set("Content-Type", memoexport.MediaType)
 	header.Set("X-Content-Type-Options", "nosniff")
-	http.ServeContent(c.Response(), req, filename, time.Time{}, file)
+	http.ServeContent(c.Response(), c.Request(), filename, time.Time{}, file)
 	return nil
 }

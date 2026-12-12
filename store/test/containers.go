@@ -29,8 +29,8 @@ const (
 	testPassword = "test"
 
 	// Memos container settings for migration testing.
-	MemosDockerImage   = "neosmemo/memos"
-	StableMemosVersion = "stable" // Always points to the latest stable release
+	MemosDockerImage   = "benxianyu/memos"
+	StableMemosVersion = "1.2.33" // Previous release of this fork, including the SQLite index migration.
 )
 
 var (
@@ -251,10 +251,9 @@ type MemosContainerConfig struct {
 }
 
 // MemosStartupWaitStrategy defines the wait strategy for Memos container startup.
-// Uses regex to match various log message formats across versions.
+// The readiness endpoint is stable across releases.
 var MemosStartupWaitStrategy = wait.ForAll(
-	wait.ForLog("(started successfully|has been started on port)").AsRegexp(),
-	wait.ForListeningPort("5230/tcp"),
+	wait.ForHTTP("/healthz").WithPort("5230/tcp"),
 ).WithDeadline(180 * time.Second)
 
 // StartMemosContainer starts a Memos container for migration testing.

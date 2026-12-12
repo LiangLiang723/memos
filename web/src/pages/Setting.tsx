@@ -130,9 +130,6 @@ const Setting = () => {
                         onClick={() => handleSectionSelectorItemClick(item)}
                       />
                     ))}
-                    <span className="px-3 mt-2 opacity-70 text-sm">
-                      {t("setting.version")}: v{profile.version}
-                    </span>
                   </div>
                 </>
               ) : null}
@@ -174,6 +171,16 @@ const Setting = () => {
             ) : state.selectedSection === "sso" ? (
               <SSOSection />
             ) : null}
+            <footer className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+              <span>
+                {t("diary.edition")} v{profile.editionVersion || profile.version}
+              </span>
+              {profile.editionVersion && (
+                <span>
+                  {t("diary.core")} v{profile.version}
+                </span>
+              )}
+            </footer>
           </div>
         </div>
       </div>

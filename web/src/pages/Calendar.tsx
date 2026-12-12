@@ -9,28 +9,23 @@ import MemoView from "@/components/MemoView/MemoView";
 import MobileHeader from "@/components/MobileHeader";
 import { Button } from "@/components/ui/button";
 import { useInstance } from "@/contexts/InstanceContext";
-import { useCalendarMemos } from "@/hooks/useCalendarMemos";
+import { useCalendarMemos, useDayMemos } from "@/hooks/useCalendarMemos";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import i18n from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Routes } from "@/router";
-import type { Memo } from "@/types/proto/api/v1/memo_service_pb";
+import type { DiaryEntry } from "@/types/proto/api/v1/diary_service_pb";
 import { getAttachmentThumbnailUrl } from "@/utils/attachment";
 import { useTranslate } from "@/utils/i18n";
 
 const DATE = "YYYY-MM-DD";
-const isHidden = (memo: Memo) => memo.tags.some((t) => t.toLowerCase() === "nsfw");
 const emptyCounts: Record<string, number> = {};
 
-function DaySnapshot({ memos }: { memos: Memo[] }) {
-  const visible = memos.filter((m) => !isHidden(m));
-  const photo = visible.flatMap((m) => m.attachments).find((a) => /^image\/(jpeg|png)$/.test(a.type));
+function DaySnapshot({ memos }: { memos: DiaryEntry[] }) {
+  const visible = memos.filter((m) => !m.hidden);
+  const photo = visible.flatMap((m) => m.media).find((a) => /^image\/(jpeg|png)$/.test(a.type));
   if (photo) return <img loading="lazy" src={getAttachmentThumbnailUrl(photo)} alt="" className="h-9 w-full rounded-md object-cover" />;
-  return (
-    <span className="line-clamp-2 break-all text-xs leading-4 text-muted-foreground">
-      {visible[0]?.snippet || visible[0]?.content.slice(0, 50)}
-    </span>
-  );
+  return <span className="line-clamp-2 break-all text-xs leading-4 text-muted-foreground">{visible[0]?.excerpt}</span>;
 }
 
 export default function Calendar() {
@@ -53,7 +48,12 @@ export default function Calendar() {
     today,
     selectedDate: selected,
   });
-  const memos = data?.days[selected] ?? [];
+  const {
+    data: memos = [],
+    isLoading: dayLoading,
+    isError: dayError,
+    refetch: retryDay,
+  } = useDayMemos(selected, user?.name, memoRelatedSetting.displayWithUpdateTime);
   const go = (date: string) => {
     if (!dayjs(date).isValid()) return;
     setEditing(false);
@@ -167,7 +167,11 @@ export default function Calendar() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-baseline gap-2">
               <h2 className="font-semibold">{dayLabel}</h2>
-              {data && <span className="text-xs text-muted-foreground">{t("calendarView.entries", { count: memos.length })}</span>}
+              {data && (
+                <span className="text-xs text-muted-foreground">
+                  {t("calendarView.entries", { count: data.counts[selected] ?? memos.length })}
+                </span>
+              )}
             </div>
             {!editing && (
               <Button size="sm" onClick={() => setEditing(true)}>
@@ -186,7 +190,13 @@ export default function Calendar() {
               onConfirm={() => setEditing(false)}
             />
           )}
-          {!isLoading && !isError && memos.length === 0 && !editing && (
+          {dayLoading && <LoaderCircleIcon className="mx-auto size-5 animate-spin" />}
+          {dayError && (
+            <Button variant="ghost" onClick={() => retryDay()}>
+              {t("calendarView.retry")}
+            </Button>
+          )}
+          {!dayLoading && !dayError && memos.length === 0 && !editing && (
             <div className="rounded-xl border border-dashed px-3 py-9 text-center text-sm text-muted-foreground">
               {t("calendarView.empty")}
             </div>

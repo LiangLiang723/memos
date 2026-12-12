@@ -1,5 +1,5 @@
-import { BellIcon, CalendarDaysIcon, EarthIcon, LibraryIcon, MapIcon, PaperclipIcon, UserCircleIcon } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { BellIcon, CalendarDaysIcon, EarthIcon, LibraryIcon, MapIcon, PaperclipIcon, SproutIcon, UserCircleIcon } from "lucide-react";
+import { NavLink, useMatch } from "react-router-dom";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import { useNotifications } from "@/hooks/useUserQueries";
@@ -26,7 +26,8 @@ const Navigation = (props: Props) => {
   const { collapsed, className } = props;
   const t = useTranslate();
   const currentUser = useCurrentUser();
-  const { data: notifications = [] } = useNotifications();
+  const inboxOpen = useMatch(Routes.INBOX);
+  const { data: notifications = [] } = useNotifications(!!inboxOpen);
 
   const homeNavLink: NavLinkItem = {
     id: "header-memos",
@@ -51,6 +52,12 @@ const Navigation = (props: Props) => {
     path: Routes.CALENDAR,
     title: t("common.calendar"),
     icon: <CalendarDaysIcon className="w-5 h-auto shrink-0 md:w-6" />,
+  };
+  const memoriesNavLink: NavLinkItem = {
+    id: "header-memories",
+    path: Routes.MEMORIES,
+    title: t("memory.title"),
+    icon: <SproutIcon className="w-5 h-auto shrink-0 md:w-6" />,
   };
   const mapNavLink: NavLinkItem = {
     id: "header-map",
@@ -82,7 +89,7 @@ const Navigation = (props: Props) => {
   };
 
   const navLinks: NavLinkItem[] = currentUser
-    ? [homeNavLink, exploreNavLink, calendarNavLink, attachmentsNavLink, mapNavLink, inboxNavLink]
+    ? [homeNavLink, exploreNavLink, calendarNavLink, memoriesNavLink, attachmentsNavLink, mapNavLink, inboxNavLink]
     : [exploreNavLink, signInNavLink];
 
   return (
@@ -105,6 +112,7 @@ const Navigation = (props: Props) => {
               }
               to={navLink.path}
               id={navLink.id}
+              aria-label={navLink.title}
               viewTransition
             >
               {props.collapsed ? (

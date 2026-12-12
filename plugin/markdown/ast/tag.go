@@ -10,6 +10,8 @@ type TagNode struct {
 
 	// Tag name without the # prefix
 	Tag []byte
+	// Start is the byte offset of the '#' in the original Markdown source.
+	Start int
 }
 
 // KindTag is the NodeKind for TagNode.

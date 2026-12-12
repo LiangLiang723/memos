@@ -631,6 +631,18 @@ message UserNotification {
   // The activity ID associated with this notification.
   optional int32 activity_id = 6 [(google.api.field_behavior) = OPTIONAL];
 
+  // Requested preview, filtered using the viewer's current permissions.
+  CommentPreview preview = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  message CommentPreview {
+    string original = 1;
+    string original_excerpt = 2;
+    string comment = 3;
+    string comment_excerpt = 4;
+    string sender_name = 5;
+    string sender_avatar_url = 6;
+  }
+
   enum Status {
     STATUS_UNSPECIFIED = 0;
     UNREAD = 1;
@@ -654,6 +666,7 @@ message ListUserNotificationsRequest {
   int32 page_size = 2 [(google.api.field_behavior) = OPTIONAL];
   string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
   string filter = 4 [(google.api.field_behavior) = OPTIONAL];
+  bool include_preview = 5 [(google.api.field_behavior) = OPTIONAL];
 }
 
 message ListUserNotificationsResponse {

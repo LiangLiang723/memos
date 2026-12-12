@@ -1,6 +1,6 @@
-import L, { LatLng } from "leaflet";
+import L, { LatLng, type LatLngLiteral } from "leaflet";
 import { ExternalLinkIcon, MinusIcon, PlusIcon } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MapContainer, Marker, useMap, useMapEvents } from "react-leaflet";
 import { useInstance } from "@/contexts/InstanceContext";
@@ -52,11 +52,11 @@ const LocationMarker = (props: MarkerProps) => {
   });
 
   useEffect(() => {
-    if (!initializedRef.current) {
+    if (!props.readonly && !initializedRef.current) {
       map.locate();
       initializedRef.current = true;
     }
-  }, [map]);
+  }, [map, props.readonly]);
 
   // Keep marker and map in sync with external position updates
   useEffect(() => {
@@ -253,7 +253,7 @@ const MapCleanup = () => {
 
 interface MapProps {
   readonly?: boolean;
-  latlng?: LatLng;
+  latlng?: LatLngLiteral;
   onChange?: (position: LatLng) => void;
 }
 
@@ -262,7 +262,10 @@ const DEFAULT_CENTER_LAT_LNG = new LatLng(48.8584, 2.2945);
 const LeafletMap = (props: MapProps) => {
   const { memoRelatedSetting } = useInstance();
   const mapSetting = getMapSettingWithDefaults(memoRelatedSetting.mapSetting);
-  const position = props.latlng ? toProviderLatLng(mapSetting.provider, props.latlng) : DEFAULT_CENTER_LAT_LNG;
+  const lat = props.latlng?.lat;
+  const lng = props.latlng?.lng;
+  const value = useMemo(() => (lat === undefined || lng === undefined ? undefined : new LatLng(lat, lng)), [lat, lng]);
+  const position = value ? toProviderLatLng(mapSetting.provider, value) : DEFAULT_CENTER_LAT_LNG;
 
   return (
     <MapContainer
@@ -276,12 +279,12 @@ const LeafletMap = (props: MapProps) => {
     >
       <ThemedTileLayer />
       <LocationMarker
-        position={props.latlng}
+        position={value}
         provider={mapSetting.provider}
         readonly={props.readonly}
         onChange={props.onChange ? props.onChange : () => {}}
       />
-      <MapControls position={props.latlng} />
+      <MapControls position={value} />
       <MapCleanup />
     </MapContainer>
   );

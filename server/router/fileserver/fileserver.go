@@ -19,6 +19,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/pkg/errors"
 	"golang.org/x/sync/semaphore"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/usememos/memos/internal/profile"
 	"github.com/usememos/memos/internal/util"
@@ -94,9 +95,11 @@ type FileServerService struct {
 	Store         *store.Store
 	authenticator *auth.Authenticator
 	exporting     atomic.Bool
+	prepared      atomic.Pointer[preparedExport]
 
 	// thumbnailSemaphore limits concurrent thumbnail generation.
 	thumbnailSemaphore *semaphore.Weighted
+	thumbnails         singleflight.Group
 }
 
 // NewFileServerService creates a new file server service.
@@ -115,6 +118,7 @@ func (s *FileServerService) RegisterRoutes(echoServer *echo.Echo) {
 	fileGroup.GET("/attachments/:uid/:filename", s.serveAttachmentFile)
 	fileGroup.GET("/users/:identifier/avatar", s.serveUserAvatar)
 	fileGroup.GET("/users/:identifier/export", s.serveMemoExport)
+	fileGroup.POST("/users/:identifier/export", s.serveMemoExport)
 }
 
 // =============================================================================
@@ -130,7 +134,7 @@ func (s *FileServerService) serveAttachmentFile(c *echo.Context) error {
 	// Step 1: Load metadata WITHOUT blob (cheap SQL read — the blob can be tens of MB).
 	attachment, err := s.Store.GetAttachment(ctx, &store.FindAttachment{
 		UID:     &uid,
-		GetBlob: false,
+		GetBlob: false, IncludeMemoAccess: true,
 	})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get attachment").Wrap(err)
@@ -147,41 +151,48 @@ func (s *FileServerService) serveAttachmentFile(c *echo.Context) error {
 	c.Response().Header().Set(echo.HeaderCacheControl, "private, no-cache")
 	contentType := s.sanitizeContentType(attachment.Type)
 
-	// Step 2: For database-stored attachments, try to short-circuit before loading the blob.
-	if attachment.StorageType == storepb.AttachmentStorageType_ATTACHMENT_STORAGE_TYPE_UNSPECIFIED {
-		modTime := time.Unix(attachment.UpdatedTs, 0)
-
-		// Fast-path A: thumbnail is already cached on disk — serve it without loading the full blob.
-		if wantThumbnail && thumbnailSupportedTypes[attachment.Type] {
-			if tPath, pathErr := s.getThumbnailPath(attachment); pathErr == nil {
-				if tBlob, readErr := s.readCachedThumbnail(tPath); readErr == nil {
-					setSecurityHeaders(c)
-					setMediaHeaders(c, contentType, attachment.Type)
-					http.ServeContent(c.Response(), c.Request(), attachment.Filename, modTime, bytes.NewReader(tBlob))
-					return nil
-				}
+	modTime := time.Unix(attachment.UpdatedTs, 0)
+	thumbnail := wantThumbnail && thumbnailSupportedTypes[attachment.Type]
+	if attachment.StorageType == storepb.AttachmentStorageType_LOCAL && thumbnail {
+		// Do not expose a stale thumbnail for a missing local original.
+		name, err := s.resolveLocalPath(attachment.Reference)
+		if err != nil {
+			return attachmentReadError(err)
+		}
+		if info, err := os.Stat(name); err != nil {
+			return attachmentReadError(err)
+		} else if !info.Mode().IsRegular() {
+			return attachmentReadError(os.ErrNotExist)
+		}
+	}
+	// Check the cache before loading a database blob, a local original or an S3 object.
+	if thumbnail {
+		if file, err := os.Open(attachment.ThumbnailPath(s.Profile.Data)); err == nil {
+			defer file.Close()
+			if info, e := file.Stat(); e == nil && info.Mode().IsRegular() && info.Size() > 0 {
+				return serveThumbnail(c, attachment, file, modTime)
 			}
 		}
-
-		// Fast-path B: browser already has a fresh copy — return 304 without loading the blob.
-		if !wantThumbnail && isNotModifiedSince(c.Request(), modTime) {
+	}
+	// Local and S3 metadata already holds the storage reference. Reload only
+	// database-backed bytes, and recheck permissions if the row moved.
+	if attachment.StorageType == storepb.AttachmentStorageType_ATTACHMENT_STORAGE_TYPE_UNSPECIFIED {
+		if !thumbnail && isNotModifiedSince(c.Request(), modTime) && c.Request().Header.Get("If-None-Match") == "" {
 			c.Response().WriteHeader(http.StatusNotModified)
 			return nil
 		}
-	}
-
-	// Step 3: Blob is needed — reload with GetBlob:true.
-	attachment, err = s.Store.GetAttachment(ctx, &store.FindAttachment{
-		UID:     &uid,
-		GetBlob: true,
-	})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get attachment").Wrap(err)
-	}
-
-	// Stream video/audio to avoid loading entire file into memory.
-	if attachment == nil {
-		return echo.NewHTTPError(http.StatusNotFound, "attachment not found")
+		full, err := s.Store.GetAttachment(ctx, &store.FindAttachment{ID: &attachment.ID, GetBlob: true, IncludeMemoAccess: true})
+		if err != nil {
+			return attachmentReadError(err)
+		}
+		if full == nil || full.UID != uid {
+			return attachmentReadError(os.ErrNotExist)
+		}
+		if err := s.checkAttachmentPermission(ctx, c, full); err != nil {
+			return err
+		}
+		attachment = full
+		contentType = s.sanitizeContentType(full.Type)
 	}
 	if isMediaType(attachment.Type) {
 		return s.serveMediaStream(c, attachment, contentType)
@@ -264,20 +275,43 @@ func (s *FileServerService) serveMediaStream(c *echo.Context, attachment *store.
 // Uses http.ServeContent for proper range-request, ETag, and conditional-request support,
 // which prevents ERR_CACHE_WRITE_FAILURE on large files and enables efficient 304 responses.
 func (s *FileServerService) serveStaticFile(c *echo.Context, attachment *store.Attachment, contentType string, wantThumbnail bool) error {
-	blob, err := s.getAttachmentBlob(attachment)
-	if err != nil {
-		return attachmentReadError(err)
-	}
-
-	// Generate thumbnail for supported image types.
 	if wantThumbnail && thumbnailSupportedTypes[attachment.Type] {
-		if thumbnailBlob, err := s.getOrGenerateThumbnail(c.Request().Context(), attachment); err != nil {
-			slog.Warn("failed to get thumbnail", "error", err)
-		} else {
-			blob = thumbnailBlob
+		data, err := s.getOrGenerateThumbnail(c.Request().Context(), attachment)
+		if err == nil {
+			return serveThumbnail(c, attachment, bytes.NewReader(data), time.Unix(attachment.UpdatedTs, 0))
 		}
+		if c.Request().Context().Err() != nil {
+			return c.Request().Context().Err()
+		}
+		slog.Warn("failed to get thumbnail", "error", err)
 	}
-
+	// ServeContent seeks only the requested range and can answer a 304
+	// without reading the entire local file into memory.
+	var source io.ReadSeeker
+	switch attachment.StorageType {
+	case storepb.AttachmentStorageType_LOCAL:
+		path, err := s.resolveLocalPath(attachment.Reference)
+		if err != nil {
+			return attachmentReadError(err)
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			return attachmentReadError(err)
+		}
+		defer file.Close()
+		if info, err := file.Stat(); err != nil || !info.Mode().IsRegular() {
+			return attachmentReadError(os.ErrNotExist)
+		}
+		source = file
+	case storepb.AttachmentStorageType_S3:
+		blob, err := s.downloadFromS3(attachment)
+		if err != nil {
+			return attachmentReadError(err)
+		}
+		source = bytes.NewReader(blob)
+	default:
+		source = bytes.NewReader(attachment.Blob)
+	}
 	setSecurityHeaders(c)
 	setMediaHeaders(c, contentType, attachment.Type)
 
@@ -286,30 +320,28 @@ func (s *FileServerService) serveStaticFile(c *echo.Context, attachment *store.A
 		c.Response().Header().Set(echo.HeaderContentDisposition, mime.FormatMediaType("attachment", map[string]string{"filename": attachment.Filename}))
 	}
 
-	// http.ServeContent provides range requests, ETags (via modtime+size),
-	// conditional requests (If-Modified-Since / If-None-Match), and correct
-	// Content-Length — all of which prevent large-file cache failures in browsers.
-	modTime := time.Unix(attachment.UpdatedTs, 0)
-	http.ServeContent(c.Response(), c.Request(), attachment.Filename, modTime, bytes.NewReader(blob))
+	http.ServeContent(c.Response(), c.Request(), attachment.Filename, time.Unix(attachment.UpdatedTs, 0), source)
 	return nil
 }
 
-// =============================================================================
-// Storage Operations
-// =============================================================================
-
-// getAttachmentBlob retrieves the binary content of an attachment from storage.
-func (s *FileServerService) getAttachmentBlob(attachment *store.Attachment) ([]byte, error) {
-	switch attachment.StorageType {
-	case storepb.AttachmentStorageType_LOCAL:
-		return s.readLocalFile(attachment.Reference)
-
-	case storepb.AttachmentStorageType_S3:
-		return s.downloadFromS3(attachment)
-
-	default:
-		return attachment.Blob, nil
+func serveThumbnail(c *echo.Context, attachment *store.Attachment, src io.ReadSeeker, modTime time.Time) error {
+	setSecurityHeaders(c)
+	// Never take a cached preview's MIME type from a user-supplied extension.
+	var head [32]byte
+	n, err := src.Read(head[:])
+	if err != nil && !errors.Is(err, io.EOF) {
+		return attachmentReadError(err)
 	}
+	if _, err := src.Seek(0, io.SeekStart); err != nil {
+		return attachmentReadError(err)
+	}
+	mimeType := http.DetectContentType(head[:n])
+	if !strings.HasPrefix(mimeType, "image/") {
+		return attachmentReadError(os.ErrNotExist)
+	}
+	setMediaHeaders(c, mimeType, attachment.Type)
+	http.ServeContent(c.Response(), c.Request(), attachment.Filename, modTime, src)
+	return nil
 }
 
 // getAttachmentReader returns a reader for streaming attachment content.
@@ -352,29 +384,6 @@ func (s *FileServerService) resolveLocalPath(reference string) (string, error) {
 		filePath = filepath.Join(s.Profile.Data, filePath)
 	}
 	return filePath, nil
-}
-
-// readLocalFile reads the entire contents of a local file.
-func (s *FileServerService) readLocalFile(reference string) ([]byte, error) {
-	filePath, err := s.resolveLocalPath(reference)
-	if err != nil {
-		return nil, err
-	}
-
-	file, err := os.Open(filePath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, errors.Wrap(err, "file not found")
-		}
-		return nil, errors.Wrap(err, "failed to open file")
-	}
-	defer file.Close()
-
-	blob, err := io.ReadAll(file)
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to read file")
-	}
-	return blob, nil
 }
 
 // createS3Client creates an S3 client from attachment payload.
@@ -440,42 +449,33 @@ func (s *FileServerService) getOrGenerateThumbnail(ctx context.Context, attachme
 		return nil, err
 	}
 
-	// Fast path: return cached thumbnail if exists.
-	if blob, err := s.readCachedThumbnail(thumbnailPath); err == nil {
-		return blob, nil
+	// Concurrent requests for the same asset share decoding and resizing.
+	result, err, _ := s.thumbnails.Do(thumbnailPath, func() (any, error) {
+		if err := s.thumbnailSemaphore.Acquire(ctx, 1); err != nil {
+			return nil, errors.Wrap(err, "acquire thumbnail slot")
+		}
+		defer s.thumbnailSemaphore.Release(1)
+		if data, err := os.ReadFile(thumbnailPath); err == nil && len(data) > 0 {
+			return data, nil
+		}
+		return s.generateThumbnail(ctx, attachment, thumbnailPath)
+	})
+	if err != nil {
+		return nil, err
 	}
-
-	// Acquire semaphore to limit concurrent generation.
-	if err := s.thumbnailSemaphore.Acquire(ctx, 1); err != nil {
-		return nil, errors.Wrap(err, "failed to acquire semaphore")
+	data, ok := result.([]byte)
+	if !ok {
+		return nil, errors.New("invalid thumbnail content")
 	}
-	defer s.thumbnailSemaphore.Release(1)
-
-	// Double-check after acquiring semaphore (another goroutine may have generated it).
-	if blob, err := s.readCachedThumbnail(thumbnailPath); err == nil {
-		return blob, nil
-	}
-
-	return s.generateThumbnail(ctx, attachment, thumbnailPath)
+	return data, nil
 }
 
-// getThumbnailPath returns the file path for a cached thumbnail.
 func (s *FileServerService) getThumbnailPath(attachment *store.Attachment) (string, error) {
 	cacheFolder := filepath.Join(s.Profile.Data, ThumbnailCacheFolder)
 	if err := os.MkdirAll(cacheFolder, os.ModePerm); err != nil {
 		return "", errors.Wrap(err, "failed to create thumbnail cache folder")
 	}
 	return attachment.ThumbnailPath(s.Profile.Data), nil
-}
-
-// readCachedThumbnail reads a thumbnail from the cache directory.
-func (*FileServerService) readCachedThumbnail(path string) ([]byte, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	return io.ReadAll(file)
 }
 
 // generateThumbnail creates a new thumbnail and saves it to disk.
@@ -496,11 +496,36 @@ func (s *FileServerService) generateThumbnail(ctx context.Context, attachment *s
 
 	thumbnailImage := imaging.Resize(img, thumbnailWidth, thumbnailHeight, imaging.Lanczos)
 
-	if err := imaging.Save(thumbnailImage, thumbnailPath); err != nil {
-		return nil, errors.Wrap(err, "failed to save thumbnail")
+	format := imaging.JPEG
+	if attachment.Type == "image/png" || attachment.Type == "image/webp" {
+		format = imaging.PNG
 	}
+	var output bytes.Buffer
+	if err := imaging.Encode(&output, thumbnailImage, format); err != nil {
+		return nil, errors.Wrap(err, "encode thumbnail")
+	}
+	// Publish only a complete preview. A failed cache write should not
+	// force the client to download a multi-megabyte original.
+	if err := cacheThumbnail(thumbnailPath, output.Bytes()); err != nil {
+		slog.Warn("could not cache thumbnail", "attachment_id", attachment.ID)
+	}
+	return output.Bytes(), nil
+}
 
-	return s.readCachedThumbnail(thumbnailPath)
+func cacheThumbnail(name string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(name), ".preview-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if _, err = f.Write(data); err != nil {
+		f.Close()
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), name)
 }
 
 // calculateThumbnailDimensions calculates the target dimensions for a thumbnail.
@@ -537,15 +562,12 @@ func (s *FileServerService) checkAttachmentPermission(ctx context.Context, c *ec
 		return nil
 	}
 
-	memo, err := s.Store.GetMemo(ctx, &store.FindMemo{ID: attachment.MemoID})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to find memo").Wrap(err)
-	}
-	if memo == nil {
+	// The same indexed lookup supplies the memo's current access policy.
+	// Do not fetch or parse the entire parent memo on every media request.
+	if attachment.MemoUID == nil || attachment.MemoCreatorID <= 0 {
 		return echo.NewHTTPError(http.StatusNotFound, "memo not found")
 	}
-
-	if memo.Visibility == store.Public {
+	if attachment.MemoVisibility == store.Public && attachment.MemoStatus == store.Normal {
 		return nil
 	}
 
@@ -557,7 +579,7 @@ func (s *FileServerService) checkAttachmentPermission(ctx context.Context, c *ec
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized access")
 	}
 
-	if memo.Visibility == store.Private && user.ID != memo.CreatorID && user.Role != store.RoleAdmin {
+	if (attachment.MemoVisibility == store.Private || attachment.MemoStatus != store.Normal) && user.ID != attachment.MemoCreatorID && user.Role != store.RoleAdmin {
 		return echo.NewHTTPError(http.StatusForbidden, "forbidden access")
 	}
 

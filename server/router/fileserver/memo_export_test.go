@@ -11,10 +11,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/usememos/memos/core/memoexport"
 	storepb "github.com/usememos/memos/proto/gen/store"
@@ -83,6 +85,9 @@ func TestExportScopeAttachmentsAndFailure(t *testing.T) {
 	require.NoError(t, err)
 	contents := make(map[string][]byte)
 	for _, f := range zr.File {
+		if strings.HasPrefix(f.Name, memoexport.AttachmentsDir) {
+			require.EqualValues(t, zip.Store, f.Method)
+		}
 		file, err := f.Open()
 		require.NoError(t, err)
 		contents[f.Name], err = io.ReadAll(file)
@@ -151,4 +156,76 @@ func TestAttachmentErrorsAndPrivateCacheHeaders(t *testing.T) {
 	require.Equal(t, "bc", res.Body.String())
 	require.Equal(t, "private, no-cache", res.Header().Get("Cache-Control"))
 	require.Equal(t, "application/octet-stream", service.sanitizeContentType("Text/HTML; charset=utf-8"))
+}
+
+func TestPreparedExportIsAuthenticatedSingleUseAndExpires(t *testing.T) {
+	ctx := t.Context()
+	st, cfg := teststore.NewTestingStoreWithProfile(ctx, t)
+	defer st.Close()
+	const path = "/file/users/admin/export"
+	const secret = "test"
+	service := NewFileServerService(cfg, st, secret)
+	app := echo.New()
+	service.RegisterRoutes(app)
+	session := func(username string) (string, string) {
+		t.Helper()
+		user, err := st.CreateUser(ctx, &store.User{Username: username, Role: store.RoleAdmin})
+		require.NoError(t, err)
+		jwt, _, err := auth.GenerateAccessTokenV2(user.ID, user.Username, string(user.Role), string(user.RowStatus), user.PasswordHash, []byte(secret))
+		require.NoError(t, err)
+		token, until, err := auth.GenerateRefreshToken(user.ID, username, []byte(secret))
+		require.NoError(t, err)
+		require.NoError(t, st.AddUserRefreshToken(ctx, user.ID, &storepb.RefreshTokensUserSetting_RefreshToken{
+			TokenId: username, ExpiresAt: timestamppb.New(until),
+		}))
+		return "Bearer " + jwt, auth.RefreshTokenCookieName + "=" + token
+	}
+	bearer, cookie := session("admin")
+	_, secondCookie := session("another")
+	request := func(method, url, auth, cookies string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, url, nil)
+		req.Header.Set("Authorization", auth)
+		req.Header.Set("Cookie", cookies)
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		return res
+	}
+	require.Equal(t, 401, request(http.MethodPost, path, "", cookie).Code)
+	require.Equal(t, 412, request(http.MethodPost, path, bearer, "").Code)
+	require.Equal(t, 412, request(http.MethodPost, path, bearer, secondCookie).Code)
+	prepare := func() string {
+		t.Helper()
+		res := request(http.MethodPost, path, bearer, cookie)
+		require.Equal(t, 200, res.Code)
+		var result map[string]string
+		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &result))
+		require.NotEmpty(t, result["id"])
+		return "?prepared=" + result["id"]
+	}
+	query := prepare()
+	job := service.prepared.Load()
+	require.NotNil(t, job)
+	require.FileExists(t, job.file.Name())
+	require.Equal(t, 429, request(http.MethodGet, path, bearer, cookie).Code)
+	require.Equal(t, 401, request(http.MethodGet, path+query, "", "").Code)
+	require.Equal(t, 404, request(http.MethodGet, path+query, "", secondCookie).Code)
+	require.Equal(t, 404, request(http.MethodGet, "/file/users/another/export"+query, "", cookie).Code)
+	require.Equal(t, 404, request(http.MethodGet, path+"?prepared=", "", cookie).Code)
+	res := request(http.MethodGet, path+query, "", cookie)
+	require.Equal(t, 200, res.Code)
+	require.Equal(t, memoexport.MediaType, res.Header().Get("Content-Type"))
+	_, err := memoexport.Read(bytes.NewReader(res.Body.Bytes()), int64(res.Body.Len()))
+	require.NoError(t, err)
+	require.NoFileExists(t, job.file.Name())
+	require.Equal(t, 404, request(http.MethodGet, path+query, "", cookie).Code)
+	require.False(t, service.exporting.Load())
+	next := prepare()
+	service.expireExport(job)
+	current := service.prepared.Load()
+	require.NotNil(t, current)
+	service.expireExport(current)
+	require.NoFileExists(t, current.file.Name())
+	require.False(t, service.exporting.Load())
+	require.Equal(t, 404, request(http.MethodGet, path+next, "", cookie).Code)
 }

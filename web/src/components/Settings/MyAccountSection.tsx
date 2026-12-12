@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import AccessTokenSection from "./AccessTokenSection";
 import SettingGroup from "./SettingGroup";
 import SettingSection from "./SettingSection";
+import StorageUsage from "./StorageUsage";
 
 const MyAccountSection = () => {
   const t = useTranslate();
@@ -59,6 +60,8 @@ const MyAccountSection = () => {
       <SettingGroup showSeparator>
         <AccessTokenSection />
       </SettingGroup>
+
+      <StorageUsage />
 
       {/* Update Account Dialog */}
       <UpdateAccountDialog open={accountDialog.isOpen} onOpenChange={accountDialog.setOpen} />

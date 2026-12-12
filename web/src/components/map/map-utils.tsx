@@ -1,3 +1,4 @@
+import "leaflet/dist/leaflet.css";
 import { DivIcon } from "leaflet";
 import { MapPinIcon } from "lucide-react";
 import { useMemo } from "react";

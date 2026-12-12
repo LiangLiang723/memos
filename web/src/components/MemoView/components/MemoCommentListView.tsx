@@ -11,7 +11,7 @@ import { useUser } from "@/hooks/useUserQueries";
 import { cn } from "@/lib/utils";
 import type { Memo } from "@/types/proto/api/v1/memo_service_pb";
 import { useTranslate } from "@/utils/i18n";
-import { useMemoViewContext, useMemoViewDerived } from "../MemoViewContext";
+import { computeCommentAmount, useMemoViewContext, useMemoViewDerived } from "../MemoViewContext";
 import { AttachmentList } from "./metadata";
 
 const SubCommentList = ({ parentName }: { parentName: string }) => {
@@ -124,7 +124,7 @@ const CommentItem = ({ comment, collapsed }: { comment: Memo; collapsed: boolean
           </div>
         )}
 
-        <SubCommentList parentName={comment.name} />
+        {computeCommentAmount(comment) > 0 && <SubCommentList parentName={comment.name} />}
       </div>
     </div>
   );
