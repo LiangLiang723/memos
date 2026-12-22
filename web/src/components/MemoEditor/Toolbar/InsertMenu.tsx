@@ -2,16 +2,15 @@ import { create } from "@bufbuild/protobuf";
 import * as exifr from "exifr";
 import type { LatLngLiteral } from "leaflet";
 import { uniqBy } from "lodash-es";
-import { FileIcon, ImageIcon, LinkIcon, LoaderIcon, MapPinIcon, Maximize2Icon, MicIcon, MoreHorizontal } from "lucide-react";
+import { FileIcon, ImageIcon, LinkIcon, MapPinIcon, Maximize2Icon, MicIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useDebounce } from "react-use";
 import { useLocationCandidates, useReverseGeocoding } from "@/components/map";
 import { resolveLocationLabel } from "@/components/map/geocoding";
 import { getImageLocationCandidateDistanceMeters, getMapSettingWithDefaults } from "@/components/map/map-setting";
-import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FileInput } from "@/components/ui/input";
+import { OverflowToolbar, type ToolbarAction } from "@/components/ui/overflow-toolbar";
 import { useInstance } from "@/contexts/InstanceContext";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { LocationSchema, type MemoRelation } from "@/types/proto/api/v1/memo_service_pb";
@@ -24,7 +23,7 @@ import { useEditorContext } from "../state";
 import type { InsertMenuProps } from "../types";
 import type { LocalFile } from "../types/attachment";
 
-const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
+const InsertMenu = (props: InsertMenuProps) => {
   const t = useTranslate();
   const { memoRelatedSetting } = useInstance();
   const mapSetting = getMapSettingWithDefaults(memoRelatedSetting.mapSetting);
@@ -451,142 +450,20 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
     onToggleFocusMode?.();
   }, [onToggleFocusMode]);
 
+  const items: ToolbarAction[] = [
+    { id: "upload", icon: FileIcon, label: t("common.upload"), onSelect: () => handleUploadClick(), loading: isUploading },
+    { id: "location", icon: MapPinIcon, label: t("tooltip.select-location"), onSelect: handleLocationClick },
+    { id: "voice", icon: MicIcon, label: t("voice.title"), onSelect: () => setVoiceOpen(true), disabled: isUploading },
+    { id: "link", icon: LinkIcon, label: t("tooltip.link-memo"), onSelect: handleOpenLinkDialog },
+    { id: "focus", icon: Maximize2Icon, label: t("editor.focus-mode"), onSelect: handleToggleFocusMode },
+  ];
+  if (!isMediumScreen) {
+    items.unshift({ id: "photo", icon: ImageIcon, label: t("common.image"), onSelect: handlePhotoClick, loading: isUploading });
+  }
+
   return (
     <>
-      {/* Flat button group for file upload, link memo, and location */}
-      <div className="flex flex-row gap-2">
-        {/* If compact is true, render a dropdown menu trigger to avoid overflow */}
-        {props.compact ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="px-2 shadow-sm hover:shadow-md transition-all duration-200"
-                title={t("common.collapse")}
-                aria-label={t("common.collapse")}
-              >
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-
-            <DropdownMenuContent align="start">
-              {!isMediumScreen && (
-                <DropdownMenuItem
-                  onClick={() => {
-                    handlePhotoClick();
-                  }}
-                >
-                  <ImageIcon className="size-4" /> {t("common.image")}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem
-                onClick={() => {
-                  handleUploadClick();
-                }}
-              >
-                <FileIcon className="size-4" /> {t("common.upload")}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={isUploading} onSelect={() => setVoiceOpen(true)}>
-                <MicIcon className="size-4" /> {t("voice.title")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  handleOpenLinkDialog();
-                }}
-              >
-                <LinkIcon className="size-4" /> {t("tooltip.link-memo")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  handleLocationClick();
-                }}
-              >
-                <MapPinIcon className="size-4" /> {t("tooltip.select-location")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  handleToggleFocusMode();
-                }}
-              >
-                <Maximize2Icon className="size-4" /> {t("editor.focus-mode")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : (
-          <>
-            {/* Image (Photo Library) button - only show on small screens */}
-            {!isMediumScreen && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handlePhotoClick()}
-                disabled={isUploading}
-                title={t("common.image")}
-                className="px-2 shadow-sm hover:shadow-md transition-all duration-200"
-              >
-                {isUploading ? <LoaderIcon className="size-4 animate-spin" /> : <ImageIcon className="size-4" />}
-              </Button>
-            )}
-
-            {/* Upload button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleUploadClick()}
-              disabled={isUploading}
-              title={t("common.upload")}
-              className="px-2 shadow-sm hover:shadow-md transition-all duration-200"
-            >
-              {isUploading ? <LoaderIcon className="size-4 animate-spin" /> : <FileIcon className="size-4" />}
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setVoiceOpen(true)}
-              disabled={isUploading}
-              title={t("voice.title")}
-              aria-label={t("voice.title")}
-              className="px-2"
-            >
-              <MicIcon className="size-4" />
-            </Button>
-            {/* Link memo button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleOpenLinkDialog}
-              title={t("tooltip.link-memo")}
-              className="px-2 shadow-sm hover:shadow-md transition-all duration-200"
-            >
-              <LinkIcon className="size-4" />
-            </Button>
-
-            {/* Location button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleLocationClick}
-              title={t("tooltip.select-location")}
-              className="px-2 shadow-sm hover:shadow-md transition-all duration-200"
-            >
-              <MapPinIcon className="size-4" />
-            </Button>
-
-            {/* Focus mode button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleToggleFocusMode}
-              title={t("editor.focus-mode")}
-              className="px-2 shadow-sm hover:shadow-md transition-all duration-200"
-            >
-              <Maximize2Icon className="size-4" />
-            </Button>
-          </>
-        )}
-      </div>
+      <OverflowToolbar items={items} moreLabel={t("common.more")} />
 
       <FileInput
         ref={photoInputRef}

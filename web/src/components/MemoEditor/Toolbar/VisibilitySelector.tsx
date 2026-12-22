@@ -24,11 +24,11 @@ const VisibilitySelector = (props: VisibilitySelectorProps) => {
         <Button
           variant="ghost"
           size="sm"
-          className="inline-flex flex-shrink-0 whitespace-nowrap items-center px-1 text-sm text-muted-foreground opacity-80 hover:opacity-100 transition-colors"
+          className="min-w-0 shrink gap-1.5 px-1 text-sm text-muted-foreground opacity-80 hover:opacity-100"
         >
-          <VisibilityIcon visibility={value} className="opacity-60 mr-1.5" />
-          <span className="whitespace-nowrap">{currentLabel}</span>
-          <ChevronDownIcon className="flex-shrink-0 ml-0.5 w-4 h-4 opacity-60" />
+          <VisibilityIcon visibility={value} className="opacity-60" />
+          <span className="truncate">{currentLabel}</span>
+          <ChevronDownIcon className="size-4 opacity-60" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

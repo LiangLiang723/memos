@@ -1,6 +1,5 @@
 import { LoaderIcon } from "lucide-react";
 import type { FC } from "react";
-import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/utils/i18n";
 import { validationService } from "../services";
@@ -28,70 +27,17 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({ onSave, onCancel, memoNa
     dispatch(actions.setMetadata({ visibility }));
   };
 
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const [compact, setCompact] = useState(false);
-  // Ref to hold current compact state for hysteresis
-  const compactRef = useRef<boolean>(false);
-  const leftRef = useRef<HTMLDivElement | null>(null);
-  const rightRef = useRef<HTMLDivElement | null>(null);
-  const measureRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-
-    const ENTER_THRESHOLD = 0; // px required to trigger compact (hysteresis)
-    const EXIT_THRESHOLD = -8; // px required to exit compact (hysteresis)
-
-    const check = () => {
-      const available = el.clientWidth - (rightRef.current?.offsetWidth || 0);
-      // measure the full (expanded) left content width using hidden measurer if available
-      const leftNeeded = measureRef.current?.scrollWidth || leftRef.current?.scrollWidth || 0;
-
-      const diff = leftNeeded - available; // positive -> left needs more space than available
-
-      if (!compactRef.current && diff > ENTER_THRESHOLD) {
-        compactRef.current = true;
-        setCompact(true);
-      } else if (compactRef.current && diff <= EXIT_THRESHOLD) {
-        compactRef.current = false;
-        setCompact(false);
-      }
-    };
-
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    window.addEventListener("resize", check);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", check);
-    };
-  }, []);
-
   return (
-    <div ref={rootRef} className="w-full flex flex-row justify-between items-center mb-2 relative">
-      {/* Measure the icon slots without mounting another editor and repeating EXIF work. */}
-      <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute flex w-max gap-2">
-        {["photo", "upload", "voice", "link", "map", "focus"].map((name) => (
-          <span key={name} className={name === "photo" ? "border px-2 md:hidden" : "border px-2"}>
-            <span className="block size-4" />
-          </span>
-        ))}
-      </div>
+    <div className="mb-2 flex w-full items-center gap-2">
+      <InsertMenu
+        isUploading={state.ui.isLoading.uploading}
+        location={state.metadata.location}
+        onLocationChange={handleLocationChange}
+        onToggleFocusMode={handleToggleFocusMode}
+        memoName={memoName}
+      />
 
-      <div ref={leftRef} className="flex flex-row justify-start items-center">
-        <InsertMenu
-          compact={compact}
-          isUploading={state.ui.isLoading.uploading}
-          location={state.metadata.location}
-          onLocationChange={handleLocationChange}
-          onToggleFocusMode={handleToggleFocusMode}
-          memoName={memoName}
-        />
-      </div>
-
-      <div ref={rightRef} className="flex flex-row justify-end items-center gap-2">
+      <div className="flex min-w-0 items-center justify-end gap-2">
         <VisibilitySelector value={state.metadata.visibility} onChange={handleVisibilityChange} />
 
         {onCancel && (

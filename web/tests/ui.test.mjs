@@ -4,7 +4,23 @@ import { join, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { visibleToolbarCount } from "../src/components/ui/toolbar-layout.ts";
 import { changeScope, dataViews, scopeFor } from "../src/lib/view-scope.ts";
+
+test("the editor uses all available slots before putting the remaining actions under More", () => {
+  // With 14px root text, icon-sm is 28px and gap-2 is 7px.
+  const mobile = (width) => visibleToolbarCount(6, width, 28, 7);
+  assert.equal(mobile(0), 0);
+  assert.equal(mobile(28), 0);
+  assert.equal(mobile(63), 1);
+  assert.equal(mobile(133), 3);
+  assert.equal(mobile(185), 4);
+  assert.equal(mobile(202.75), 4);
+  assert.equal(mobile(203), 6);
+  assert.equal(mobile(1000), 6);
+  assert.equal(visibleToolbarCount(5, 180, 30, 7.5), 5);
+  assert.equal(visibleToolbarCount(5, 179.5, 30, 7.5), 3);
+});
 
 test("all five views, including birthdays, default to the workspace for a new or upgraded account", () => {
   assert.deepEqual(dataViews, ["attachments", "map", "calendar", "memories", "birthday"]);
