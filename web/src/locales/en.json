@@ -561,6 +561,12 @@
     "disk": "Data volume · {{free}} free of {{total}}",
     "note": "Original file sizes include object storage and exclude external links."
   },
+  "audioPlayer": {
+    "play": "Play",
+    "seek": "Playback position",
+    "speed": "Playback speed",
+    "unavailable": "Unable to play this file. Retry or download the original."
+  },
   "voice": {
     "title": "Voice note",
     "description": "Listen before attaching. Record for up to 30 minutes.",

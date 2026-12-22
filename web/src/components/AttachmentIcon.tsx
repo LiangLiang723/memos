@@ -1,19 +1,13 @@
-import {
-  BinaryIcon,
-  BookIcon,
-  FileArchiveIcon,
-  FileAudioIcon,
-  FileEditIcon,
-  FileIcon,
-  FileTextIcon,
-  FileVideo2Icon,
-  SheetIcon,
-} from "lucide-react";
+import { BinaryIcon, BookIcon, FileArchiveIcon, FileAudioIcon, FileEditIcon, FileIcon, FileTextIcon, SheetIcon } from "lucide-react";
 import React, { useState } from "react";
+import { AudioPlayer } from "@/components/ui/audio-player";
 import { Action } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { VideoThumbnail } from "@/components/ui/video-thumbnail";
 import { cn } from "@/lib/utils";
 import { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 import { getAttachmentThumbnailUrl, getAttachmentType, getAttachmentUrl, isAnimatedImageMimeType } from "@/utils/attachment";
+import { useTranslate } from "@/utils/i18n";
 import SquareDiv from "./kit/SquareDiv";
 import PreviewImageDialog from "./PreviewImageDialog";
 
@@ -24,65 +18,78 @@ interface Props {
 }
 
 const AttachmentIcon = (props: Props) => {
+  const t = useTranslate();
   const { attachment } = props;
-  const [previewImage, setPreviewImage] = useState<{ open: boolean; urls: string[]; index: number }>({
-    open: false,
-    urls: [],
-    index: 0,
-  });
+  const [open, setOpen] = useState(false);
   const resourceType = getAttachmentType(attachment);
   const attachmentUrl = getAttachmentUrl(attachment);
   const previewUrl = isAnimatedImageMimeType(attachment.type) ? attachmentUrl : getAttachmentThumbnailUrl(attachment);
   const className = cn("w-full h-auto", props.className);
   const strokeWidth = props.strokeWidth;
 
-  const previewResource = () => {
-    window.open(attachmentUrl);
-  };
-
-  const handleImageClick = () => {
-    setPreviewImage({ open: true, urls: [attachmentUrl], index: 0 });
-  };
-
-  if (resourceType === "image/*") {
+  if (resourceType === "image/*" || resourceType === "video/*") {
     return (
       <>
         <SquareDiv className={cn(className, "flex items-center justify-center overflow-clip")}>
-          <Action aria-label={attachment.filename} onClick={handleImageClick} className="size-full">
-            <img
-              alt=""
-              className="size-full object-cover"
-              src={previewUrl}
-              onError={(e) => {
-                // Fallback to original image if thumbnail fails
-                const target = e.target as HTMLImageElement;
-                if (target.src.includes("?thumbnail=true")) {
-                  console.warn("Thumbnail failed, falling back to original image:", attachmentUrl);
-                  target.src = attachmentUrl;
-                }
-              }}
-              decoding="async"
-              loading="lazy"
-            />
+          <Action aria-label={attachment.filename} onClick={() => setOpen(true)} className="size-full">
+            {resourceType === "video/*" ? (
+              <VideoThumbnail src={attachmentUrl} poster={previewUrl} />
+            ) : (
+              <img
+                alt=""
+                className="size-full object-cover"
+                src={previewUrl}
+                onError={(e) => {
+                  // Fallback to original image if thumbnail fails
+                  const target = e.target as HTMLImageElement;
+                  if (target.src.includes("?thumbnail=true")) {
+                    console.warn("Thumbnail failed, falling back to original image:", attachmentUrl);
+                    target.src = attachmentUrl;
+                  }
+                }}
+                decoding="async"
+                loading="lazy"
+              />
+            )}
           </Action>
         </SquareDiv>
 
         <PreviewImageDialog
-          open={previewImage.open}
-          onOpenChange={(open) => setPreviewImage((prev) => ({ ...prev, open }))}
-          imgUrls={previewImage.urls}
-          initialIndex={previewImage.index}
+          open={open}
+          onOpenChange={setOpen}
+          mediaItems={[
+            {
+              type: resourceType === "video/*" ? "video" : "image",
+              url: attachmentUrl,
+              thumbnailUrl: previewUrl,
+              filename: attachment.filename,
+              mimeType: attachment.type,
+            },
+          ]}
+          initialIndex={0}
         />
       </>
     );
   }
 
+  if (resourceType === "audio/*") {
+    return (
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger asChild>
+          <Action aria-label={attachment.filename} className="flex size-full items-center justify-center text-primary">
+            <FileAudioIcon strokeWidth={strokeWidth} className="size-1/2 max-w-16" />
+          </Action>
+        </DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle className="pr-6 text-left text-base">{t("usage.audio")}</DialogTitle>
+          <AudioPlayer src={attachmentUrl} filename={attachment.filename} />
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   const getAttachmentIcon = () => {
     switch (resourceType) {
-      case "video/*":
-        return <FileVideo2Icon strokeWidth={strokeWidth} className="w-full h-auto" />;
-      case "audio/*":
-        return <FileAudioIcon strokeWidth={strokeWidth} className="w-full h-auto" />;
       case "text/*":
         return <FileTextIcon strokeWidth={strokeWidth} className="w-full h-auto" />;
       case "application/epub+zip":
@@ -103,7 +110,7 @@ const AttachmentIcon = (props: Props) => {
   };
 
   return (
-    <Action aria-label={attachment.filename} onClick={previewResource} className={cn(className, "max-w-16 opacity-50")}>
+    <Action aria-label={attachment.filename} onClick={() => window.open(attachmentUrl)} className={cn(className, "max-w-16 opacity-50")}>
       {getAttachmentIcon()}
     </Action>
   );

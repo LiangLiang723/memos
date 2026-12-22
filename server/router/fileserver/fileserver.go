@@ -154,7 +154,8 @@ func (s *FileServerService) serveAttachmentFile(c *echo.Context) error {
 	contentType := s.sanitizeContentType(attachment.Type)
 
 	modTime := time.Unix(attachment.UpdatedTs, 0)
-	thumbnail := wantThumbnail && thumbnailSupportedTypes[attachment.Type]
+	videoPoster := wantThumbnail && strings.HasPrefix(attachment.Type, "video/")
+	thumbnail := wantThumbnail && (thumbnailSupportedTypes[attachment.Type] || videoPoster)
 	if attachment.StorageType == storepb.AttachmentStorageType_LOCAL && thumbnail {
 		// Do not expose a stale thumbnail for a missing local original.
 		name, err := s.resolveLocalPath(attachment.Reference)
@@ -179,6 +180,9 @@ func (s *FileServerService) serveAttachmentFile(c *echo.Context) error {
 	// Local and S3 metadata already holds the storage reference. Reload only
 	// database-backed bytes, and recheck permissions if the row moved.
 	if attachment.StorageType == storepb.AttachmentStorageType_ATTACHMENT_STORAGE_TYPE_UNSPECIFIED {
+		if videoPoster && attachment.Size > maxStagedVideoSize {
+			return echo.NewHTTPError(http.StatusRequestEntityTooLarge, "video too large to stage")
+		}
 		if !thumbnail && isNotModifiedSince(c.Request(), modTime) && c.Request().Header.Get("If-None-Match") == "" {
 			c.Response().WriteHeader(http.StatusNotModified)
 			return nil
@@ -195,6 +199,14 @@ func (s *FileServerService) serveAttachmentFile(c *echo.Context) error {
 		}
 		attachment = full
 		contentType = s.sanitizeContentType(full.Type)
+	}
+	if videoPoster {
+		// A poster request must never fall through to sending the entire video.
+		data, err := s.getOrGenerateThumbnail(ctx, attachment)
+		if err != nil {
+			return echo.NewHTTPError(http.StatusUnprocessableEntity, "video preview unavailable").Wrap(err)
+		}
+		return serveThumbnail(c, attachment, bytes.NewReader(data), modTime)
 	}
 	if isMediaType(attachment.Type) {
 		return s.serveMediaStream(c, attachment, contentType)
@@ -453,10 +465,14 @@ func (s *FileServerService) getOrGenerateThumbnail(ctx context.Context, attachme
 
 	// Concurrent requests for the same asset share decoding and resizing.
 	result, err, _ := s.thumbnails.Do(thumbnailPath, func() (any, error) {
-		if err := s.thumbnailSemaphore.Acquire(ctx, 1); err != nil {
+		weight := int64(1)
+		if strings.HasPrefix(attachment.Type, "video/") {
+			weight = 2 // At most one video decoder at a time, with room for an image.
+		}
+		if err := s.thumbnailSemaphore.Acquire(ctx, weight); err != nil {
 			return nil, errors.Wrap(err, "acquire thumbnail slot")
 		}
-		defer s.thumbnailSemaphore.Release(1)
+		defer s.thumbnailSemaphore.Release(weight)
 		if data, err := os.ReadFile(thumbnailPath); err == nil && len(data) > 0 {
 			return data, nil
 		}
@@ -482,6 +498,16 @@ func (s *FileServerService) getThumbnailPath(attachment *store.Attachment) (stri
 
 // generateThumbnail creates a new thumbnail and saves it to disk.
 func (s *FileServerService) generateThumbnail(ctx context.Context, attachment *store.Attachment, thumbnailPath string) ([]byte, error) {
+	if strings.HasPrefix(attachment.Type, "video/") {
+		data, err := s.videoPoster(ctx, attachment)
+		if err != nil {
+			return nil, err
+		}
+		if err := cacheThumbnail(thumbnailPath, data); err != nil {
+			slog.Warn("could not cache video poster", "attachment_id", attachment.ID)
+		}
+		return data, nil
+	}
 	reader, err := s.getAttachmentReader(ctx, attachment)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get attachment reader")

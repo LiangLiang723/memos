@@ -6,7 +6,7 @@ import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 import { formatFileSize, getFileTypeLabel } from "@/utils/format";
 import { useTranslate } from "@/utils/i18n";
 import type { LocalFile } from "../types/attachment";
-import { toAttachmentItems } from "../types/attachment";
+import { categorizeFile, toAttachmentItems } from "../types/attachment";
 
 interface AttachmentListProps {
   attachments: Attachment[];
@@ -16,9 +16,7 @@ interface AttachmentListProps {
   uploadProgress?: number;
 }
 
-const isMediaAttachment = (attachment: Attachment): boolean => {
-  return attachment.type.startsWith("image/") || attachment.type.startsWith("video/");
-};
+const isMediaAttachment = (attachment: Attachment): boolean => categorizeFile(attachment.type) !== "document";
 
 const AttachmentItemCard: FC<{
   item: ReturnType<typeof toAttachmentItems>[0];
@@ -138,8 +136,7 @@ const AttachmentList: FC<AttachmentListProps> = ({
   }
 
   const items = toAttachmentItems(attachments, localFiles);
-  // Editor should not show image/video inline attachments here — render only documents
-  const nonMediaItems = items.filter((it) => it.category !== "image" && it.category !== "video");
+  const nonMediaItems = items.filter((it) => it.category === "document");
   if (nonMediaItems.length === 0) return null;
   const firstNonMediaIndex = attachments.findIndex((attachment) => !isMediaAttachment(attachment));
   const nonMediaStartIndex = firstNonMediaIndex === -1 ? attachments.length : firstNonMediaIndex;

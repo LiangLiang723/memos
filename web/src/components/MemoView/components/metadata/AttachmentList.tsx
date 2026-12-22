@@ -1,5 +1,6 @@
-import { FileAudioIcon, FileIcon, PaperclipIcon } from "lucide-react";
+import { FileIcon, PaperclipIcon } from "lucide-react";
 import { useMemo, useState } from "react";
+import { AudioPlayer } from "@/components/ui/audio-player";
 import { Action } from "@/components/ui/button";
 import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 import { getAttachmentThumbnailUrl, getAttachmentType, getAttachmentUrl } from "@/utils/attachment";
@@ -63,22 +64,6 @@ const DocumentItem = ({ attachment }: { attachment: Attachment }) => {
   );
 };
 
-const AudioItem = ({ attachment }: { attachment: Attachment }) => {
-  const sourceUrl = getAttachmentUrl(attachment);
-
-  return (
-    <div className="flex flex-col gap-1 px-1 py-1">
-      <div className="flex items-center gap-1 text-xs text-muted-foreground">
-        <FileAudioIcon className="w-3 h-3 shrink-0" />
-        <span className="truncate" title={attachment.filename}>
-          {attachment.filename}
-        </span>
-      </div>
-      <audio src={sourceUrl} controls preload="metadata" className="w-full h-8" />
-    </div>
-  );
-};
-
 interface VisualItemProps {
   attachment: Attachment;
   onVisualClick: (attachment: Attachment) => void;
@@ -108,14 +93,6 @@ const VisualGrid = ({ attachments, onVisualClick }: { attachments: Attachment[];
   </div>
 );
 
-const AudioList = ({ attachments }: { attachments: Attachment[] }) => (
-  <div className="flex flex-col gap-1">
-    {attachments.map((attachment) => (
-      <AudioItem key={attachment.name} attachment={attachment} />
-    ))}
-  </div>
-);
-
 const DocsList = ({ attachments }: { attachments: Attachment[] }) => (
   <div className="flex flex-col gap-0.5">
     {attachments.map((attachment) => (
@@ -125,8 +102,6 @@ const DocsList = ({ attachments }: { attachments: Attachment[] }) => (
     ))}
   </div>
 );
-
-const Divider = () => <div className="border-t mt-1 border-border opacity-60" />;
 
 const AttachmentList = ({ attachments }: AttachmentListProps) => {
   const t = useTranslate();
@@ -153,35 +128,7 @@ const AttachmentList = ({ attachments }: AttachmentListProps) => {
     [visual],
   );
 
-  // Count only non-visual attachments for "Attachments" label
-  const nonVisualAttachmentCount = audio.length + docs.length;
-
-  // If there are no non-visual attachments, only show media grid (image/video) or nothing.
-  if (nonVisualAttachmentCount === 0) {
-    if (visual.length === 0) {
-      return null;
-    }
-
-    const handleVisualClick = (attachment: Attachment) => {
-      const sourceUrl = getAttachmentUrl(attachment);
-      const index = visualMediaItems.findIndex((item) => item.url === sourceUrl);
-      if (index >= 0) {
-        setPreviewImage({ open: true, mediaItems: visualMediaItems, index });
-      }
-    };
-
-    return (
-      <>
-        <VisualGrid attachments={visual} onVisualClick={handleVisualClick} />
-        <PreviewImageDialog
-          open={previewImage.open}
-          onOpenChange={(open: boolean) => setPreviewImage((prev) => ({ ...prev, open }))}
-          mediaItems={previewImage.mediaItems}
-          initialIndex={previewImage.index}
-        />
-      </>
-    );
-  }
+  if (!attachments.length) return null;
 
   const handleVisualClick = (attachment: Attachment) => {
     const sourceUrl = getAttachmentUrl(attachment);
@@ -199,17 +146,18 @@ const AttachmentList = ({ attachments }: AttachmentListProps) => {
         </div>
       )}
 
-      <div className="w-full rounded-lg border border-border bg-muted/20 overflow-hidden shadow-sm">
-        <SectionHeader icon={PaperclipIcon} title={t("common.attachments")} count={nonVisualAttachmentCount} />
+      {audio.map((item) => (
+        <AudioPlayer key={item.name} src={getAttachmentUrl(item)} filename={item.filename} />
+      ))}
 
-        <div className="p-1.5 flex flex-col gap-1">
-          {audio.length > 0 && <AudioList attachments={audio} />}
-
-          {audio.length > 0 && docs.length > 0 && <Divider />}
-
-          {docs.length > 0 && <DocsList attachments={docs} />}
+      {docs.length > 0 && (
+        <div className="w-full rounded-lg border border-border bg-muted/20 overflow-hidden shadow-sm">
+          <SectionHeader icon={PaperclipIcon} title={t("common.attachments")} count={docs.length} />
+          <div className="p-1.5">
+            <DocsList attachments={docs} />
+          </div>
         </div>
-      </div>
+      )}
 
       <PreviewImageDialog
         open={previewImage.open}

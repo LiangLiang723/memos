@@ -1,9 +1,10 @@
-import { ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon, ImageOffIcon, PlayIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon, ImageOffIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Action, Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { VideoThumbnail } from "@/components/ui/video-thumbnail";
 import { getAttachmentThumbnailUrl } from "@/utils/attachment";
 import { useTranslate } from "@/utils/i18n";
 import { Age } from "./MemoryFeed";
@@ -15,10 +16,7 @@ function Tile({ frame }: { frame: Frame }) {
   return (
     <>
       {isVideo(file) ? (
-        <div className="flex size-full flex-col items-center justify-center gap-2 bg-secondary px-2 text-secondary-foreground">
-          <PlayIcon className="size-7 rounded-full bg-card/50 p-1.5 sm:size-10 sm:p-2.5" />
-          <span className="hidden w-full truncate px-3 text-xs opacity-90 sm:block">{file.filename}</span>
-        </div>
+        <VideoThumbnail src={`/file/${file.name}/${encodeURIComponent(file.filename)}`} poster={getAttachmentThumbnailUrl(file)} />
       ) : failed ? (
         <ImageOffIcon className="mx-auto size-6 text-muted-foreground" />
       ) : (
@@ -118,7 +116,15 @@ export function Album({ entries, birthday }: { entries: Memory[]; birthday: stri
             <DialogDescription className="truncate">{current.file.filename}</DialogDescription>
             <div className="flex min-h-32 items-center justify-center overflow-hidden rounded-xl bg-black/95">
               {isVideo(current.file) ? (
-                <video key={src} className="max-h-[58dvh] max-w-full" src={src} controls playsInline preload="metadata" />
+                <video
+                  key={src}
+                  className="max-h-[58dvh] max-w-full"
+                  src={src}
+                  poster={getAttachmentThumbnailUrl(current.file)}
+                  controls
+                  playsInline
+                  preload="metadata"
+                />
               ) : (
                 <img className="max-h-[58dvh] max-w-full object-contain" src={src} alt={current.file.filename} />
               )}

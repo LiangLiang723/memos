@@ -1,9 +1,9 @@
 import { AudioLinesIcon, FolderOpenIcon, MicIcon, PauseIcon, PlayIcon, SquareIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AudioPlayer } from "@/components/ui/audio-player";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FileInput } from "@/components/ui/input";
-import { formatFileSize } from "@/utils/format";
 import { useTranslate } from "@/utils/i18n";
 
 type Phase = "idle" | "asking" | "recording" | "paused" | "finishing";
@@ -156,16 +156,11 @@ export default function VoiceNoteDialog({ close, attach }: { close: () => void; 
         <FileInput ref={audioInput} accept="audio/*,.opus,.m4a,.amr" onChange={(e) => pick(e.currentTarget)} />
         <FileInput ref={nativeInput} accept="audio/*" capture="user" onChange={(e) => pick(e.currentTarget)} />
         <div className="flex flex-col items-center gap-3 rounded-xl bg-muted/60 px-3 py-6">
-          <AudioLinesIcon className={phase === "recording" ? "size-9 animate-pulse text-destructive" : "size-9 text-primary"} />
           {file ? (
-            <>
-              <div className="max-w-full truncate text-sm">
-                {file.name} · {formatFileSize(file.size)}
-              </div>
-              <audio controls className="max-w-full" src={url} />
-            </>
+            url && <AudioPlayer src={url} filename={file.name} />
           ) : (
             <>
+              <AudioLinesIcon className={phase === "recording" ? "size-9 animate-pulse text-destructive" : "size-9 text-primary"} />
               <div className="font-mono text-3xl tabular-nums">
                 {String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}
               </div>

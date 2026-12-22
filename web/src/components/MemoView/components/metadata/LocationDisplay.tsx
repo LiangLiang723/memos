@@ -18,7 +18,7 @@ const LocationDisplay = ({ location, className }: LocationDisplayProps) => {
     return null;
   }
 
-  const displayText = location.placeholder || `Location`;
+  const displayText = location.placeholder || `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`;
 
   return (
     <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
@@ -27,15 +27,16 @@ const LocationDisplay = ({ location, className }: LocationDisplayProps) => {
           variant="outline"
           size="xs"
           className={cn(
-            "w-full flex flex-row gap-2 cursor-pointer",
-            "relative inline-flex items-center gap-1.5 px-2 h-7 rounded-md border border-border bg-muted/20 hover:bg-accent/20 text-muted-foreground hover:text-foreground text-xs transition-colors shadow-sm",
+            "w-full min-w-0 justify-start gap-1.5 rounded-md bg-muted/20 px-2 text-left text-muted-foreground shadow-sm hover:bg-accent/20",
             className,
           )}
         >
           <span className="shrink-0 text-muted-foreground">
             <MapPinIcon className="w-3.5 h-3.5" />
           </span>
-          <span className="text-nowrap truncate">{displayText}</span>
+          <span className="truncate" title={displayText}>
+            {displayText}
+          </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start">

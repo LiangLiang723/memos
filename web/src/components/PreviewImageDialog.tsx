@@ -1041,7 +1041,8 @@ function PreviewImageDialog({ open, onOpenChange, imgUrls = [], mediaItems, init
                           if (el && !isCurrent) el.pause();
                         }}
                         key={`vid-${media.url}`}
-                        src={media.url ? media.url + "#t=0.1" : undefined}
+                        src={media.url}
+                        poster={media.thumbnailUrl}
                         controls={isCurrent}
                         className="block w-full h-full object-contain"
                         preload="metadata"

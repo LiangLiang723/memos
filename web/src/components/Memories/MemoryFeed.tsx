@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card as Surface } from "@/components/ui/card";
+import { VideoThumbnail } from "@/components/ui/video-thumbnail";
 import { ROUTES } from "@/router/routes";
 import { getAttachmentThumbnailUrl } from "@/utils/attachment";
 import { useTranslate } from "@/utils/i18n";
@@ -94,6 +95,13 @@ function Card({ entry, birthday }: { entry: Memory; birthday: string }) {
               />
             ))}
           </div>
+        )}
+        {!photos.length && videos.length > 0 && (
+          <VideoThumbnail
+            src={`/file/${videos[0].name}/${encodeURIComponent(videos[0].filename)}`}
+            poster={getAttachmentThumbnailUrl(videos[0])}
+            className="size-20 shrink-0 rounded-xl sm:size-28"
+          />
         )}
         <ArrowUpRightIcon
           aria-label={t("diary.openOriginal")}

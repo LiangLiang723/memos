@@ -1,6 +1,7 @@
+import { AudioPlayer } from "@/components/ui/audio-player";
 import { Action } from "@/components/ui/button";
 import { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
-import { getAttachmentUrl, isMidiFile } from "@/utils/attachment";
+import { getAttachmentType, getAttachmentUrl } from "@/utils/attachment";
 import AttachmentIcon from "./AttachmentIcon";
 
 interface Props {
@@ -20,8 +21,8 @@ const MemoAttachment: React.FC<Props> = (props: Props) => {
     <div
       className={`w-auto flex flex-row justify-start items-center text-muted-foreground hover:text-foreground hover:bg-accent rounded px-2 py-1 transition-colors ${className}`}
     >
-      {attachment.type.startsWith("audio") && !isMidiFile(attachment.type) ? (
-        <audio src={attachmentUrl} controls></audio>
+      {getAttachmentType(attachment) === "audio/*" ? (
+        <AudioPlayer src={attachmentUrl} filename={attachment.filename} />
       ) : (
         <>
           <AttachmentIcon className="w-4! h-4! mr-1" attachment={attachment} />

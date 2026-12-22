@@ -1,7 +1,7 @@
 import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 import { getAttachmentThumbnailUrl, getAttachmentType, getAttachmentUrl, isAnimatedImageMimeType } from "@/utils/attachment";
 
-export type FileCategory = "image" | "video" | "document";
+export type FileCategory = "image" | "video" | "audio" | "document";
 
 // Unified view model for rendering attachments and local files
 export interface AttachmentItem {
@@ -21,9 +21,11 @@ export interface LocalFile {
   readonly previewUrl: string;
 }
 
-function categorizeFile(mimeType: string): FileCategory {
-  if (mimeType.startsWith("image/")) return "image";
-  if (mimeType.startsWith("video/")) return "video";
+export function categorizeFile(mimeType: string): FileCategory {
+  const type = getAttachmentType({ type: mimeType });
+  if (type === "image/*") return "image";
+  if (type === "video/*") return "video";
+  if (type === "audio/*") return "audio";
   return "document";
 }
 
@@ -37,7 +39,10 @@ export function attachmentToItem(attachment: Attachment): AttachmentItem {
     filename: attachment.filename,
     category: categorizeFile(attachment.type),
     mimeType: attachment.type,
-    thumbnailUrl: attachmentType === "image/*" && !shouldUseSourceForPreview ? getAttachmentThumbnailUrl(attachment) : sourceUrl,
+    thumbnailUrl:
+      (attachmentType === "image/*" && !shouldUseSourceForPreview) || attachmentType === "video/*"
+        ? getAttachmentThumbnailUrl(attachment)
+        : sourceUrl,
     sourceUrl,
     size: Number(attachment.size),
     isLocal: false,
@@ -71,7 +76,7 @@ export function separateMediaAndDocs(items: AttachmentItem[]): { media: Attachme
   const docs: AttachmentItem[] = [];
 
   for (const item of items) {
-    if (item.category === "image" || item.category === "video") {
+    if (item.category !== "document") {
       media.push(item);
     } else {
       docs.push(item);

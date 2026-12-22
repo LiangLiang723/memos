@@ -1,4 +1,4 @@
-import { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
+import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 
 export const getAttachmentUrl = (attachment: Attachment) => {
   if (attachment.externalLink) {
@@ -17,12 +17,12 @@ export const isAnimatedImageMimeType = (mimeType: string): boolean => {
   return mimeType === "image/gif" || mimeType === "image/apng" || mimeType === "image/webp";
 };
 
-export const getAttachmentType = (attachment: Attachment) => {
+export const getAttachmentType = (attachment: Pick<Attachment, "type">) => {
   if (isImage(attachment.type)) {
     return "image/*";
-  } else if (attachment.type.startsWith("video")) {
+  } else if (attachment.type.startsWith("video/")) {
     return "video/*";
-  } else if (attachment.type.startsWith("audio") && !isMidiFile(attachment.type)) {
+  } else if (attachment.type.startsWith("audio/") && !isMidiFile(attachment.type)) {
     return "audio/*";
   } else if (attachment.type.startsWith("text")) {
     return "text/*";

@@ -1,5 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { FileIcon } from "lucide-react";
+import { VideoThumbnail } from "@/components/ui/video-thumbnail";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 import { MemoSchema } from "@/types/proto/api/v1/memo_service_pb";
@@ -59,12 +60,7 @@ const AttachmentThumbnails = ({ attachments }: { attachments: Attachment[] }) =>
       ))}
       {videos.map((a) => (
         <div key={a.name} className="relative w-10 h-10 rounded border border-border overflow-hidden bg-muted/40">
-          <video src={getAttachmentUrl(a)} className="w-full h-full object-cover" preload="metadata" muted playsInline />
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/20">
-            <div className="w-5 h-5 rounded-full bg-black/55 border border-white/45 flex items-center justify-center">
-              <div className="ml-0.5 w-0 h-0 border-y-[4px] border-y-transparent border-l-[6px] border-l-white" />
-            </div>
-          </div>
+          <VideoThumbnail src={getAttachmentUrl(a)} poster={getAttachmentThumbnailUrl(a)} />
         </div>
       ))}
       {others.map((a) => (
