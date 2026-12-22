@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file api/v1/diary_service.proto.
  */
 export const file_api_v1_diary_service: GenFile = /*@__PURE__*/
-  fileDesc("ChphcGkvdjEvZGlhcnlfc2VydmljZS5wcm90bxIMbWVtb3MuYXBpLnYxIjoKCkRpYXJ5TWVkaWESDAoEbmFtZRgBIAEoCRIQCghmaWxlbmFtZRgCIAEoCRIMCgR0eXBlGAMgASgJIuMBCgpEaWFyeUVudHJ5EgwKBG5hbWUYASABKAkSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3VwZGF0ZV90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdleGNlcnB0GAQgASgJEgwKBHRhZ3MYBSADKAkSDQoFcGxhY2UYBiABKAkSJwoFbWVkaWEYByADKAsyGC5tZW1vcy5hcGkudjEuRGlhcnlNZWRpYRIOCgZoaWRkZW4YCCABKAgiwwEKF0xpc3REaWFyeUVudHJpZXNSZXF1ZXN0Ei4KCnN0YXJ0X3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCglieV91cGRhdGUYAyABKAgSEAoIYXJjaGl2ZWQYBCABKAgSEQoJcGFnZV9zaXplGAUgASgFEhIKCnBhZ2VfdG9rZW4YBiABKAkiXgoYTGlzdERpYXJ5RW50cmllc1Jlc3BvbnNlEikKB2VudHJpZXMYASADKAsyGC5tZW1vcy5hcGkudjEuRGlhcnlFbnRyeRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiKgoWR2V0U3RvcmFnZVVzYWdlUmVxdWVzdBIQCghpbnN0YW5jZRgBIAEoCCKnAgoXR2V0U3RvcmFnZVVzYWdlUmVzcG9uc2USQgoKY2F0ZWdvcmllcxgBIAMoCzIuLm1lbW9zLmFwaS52MS5HZXRTdG9yYWdlVXNhZ2VSZXNwb25zZS5DYXRlZ29yeRIWCg51bmxpbmtlZF9jb3VudBgCIAEoAxIWCg51bmxpbmtlZF9ieXRlcxgDIAEoAxIcCg9hdmFpbGFibGVfYnl0ZXMYBCABKARIAIgBARIbCg5jYXBhY2l0eV9ieXRlcxgFIAEoBEgBiAEBGjYKCENhdGVnb3J5EgwKBGtpbmQYASABKAkSDQoFY291bnQYAiABKAMSDQoFYnl0ZXMYAyABKANCEgoQX2F2YWlsYWJsZV9ieXRlc0IRCg9fY2FwYWNpdHlfYnl0ZXMi+wEKHkJhdGNoVXBkYXRlRGlhcnlFbnRyaWVzUmVxdWVzdBINCgVuYW1lcxgBIAMoCRJDCgZhY3Rpb24YAiABKA4yMy5tZW1vcy5hcGkudjEuQmF0Y2hVcGRhdGVEaWFyeUVudHJpZXNSZXF1ZXN0LkFjdGlvbhILCgN0YWcYAyABKAkSDwoHbmV3X3RhZxgEIAEoCSJnCgZBY3Rpb24SFgoSQUNUSU9OX1VOU1BFQ0lGSUVEEAASCwoHQVJDSElWRRABEgsKB1JFU1RPUkUQAhILCgdBRERfVEFHEAMSDgoKUkVNT1ZFX1RBRxAEEg4KClJFTkFNRV9UQUcQBSIyCh9CYXRjaFVwZGF0ZURpYXJ5RW50cmllc1Jlc3BvbnNlEg8KB2NoYW5nZWQYASABKAUiqQIKGEltcG9ydE1lbW9BcmNoaXZlUmVxdWVzdBI9CgZhY3Rpb24YASABKA4yLS5tZW1vcy5hcGkudjEuSW1wb3J0TWVtb0FyY2hpdmVSZXF1ZXN0LkFjdGlvbhIOCgZ0YXJnZXQYAiABKAkSEgoKdG90YWxfc2l6ZRgDIAEoAxIRCgl1cGxvYWRfaWQYBCABKAkSFAoMd3JpdGVfb2Zmc2V0GAUgASgDEgwKBGRhdGEYBiABKAwSFwoPa2VlcF92aXNpYmlsaXR5GAcgASgIIloKBkFjdGlvbhIWChJBQ1RJT05fVU5TUEVDSUZJRUQQABIICgRPUEVOEAESCQoFV1JJVEUQAhILCgdQUkVWSUVXEAMSCgoGQ09NTUlUEAQSCgoGQ0FOQ0VMEAUiowIKGUltcG9ydE1lbW9BcmNoaXZlUmVzcG9uc2USEQoJdXBsb2FkX2lkGAEgASgJEhYKDmNvbW1pdHRlZF9zaXplGAIgASgDEhYKDm1heF9jaHVua19zaXplGAMgASgFEg8KB2FjY291bnQYBCABKAkSDQoFbWVtb3MYBSABKAUSEwoLYXR0YWNobWVudHMYBiABKAUSGAoQYXR0YWNobWVudF9ieXRlcxgHIAEoAxIPCgdza2lwcGVkGAggASgFEhAKCGNvbW1lbnRzGAkgASgFEhcKD21pc3NpbmdfcGFyZW50cxgKIAEoBRITCgtub25fcHJpdmF0ZRgLIAEoBRIRCgljb21taXR0ZWQYDCABKAgSEAoId2FybmluZ3MYDSABKAUyvwQKDERpYXJ5U2VydmljZRKAAQoQTGlzdERpYXJ5RW50cmllcxIlLm1lbW9zLmFwaS52MS5MaXN0RGlhcnlFbnRyaWVzUmVxdWVzdBomLm1lbW9zLmFwaS52MS5MaXN0RGlhcnlFbnRyaWVzUmVzcG9uc2UiHYLT5JMCFxIVL2FwaS92MS9kaWFyeS9lbnRyaWVzEn0KD0dldFN0b3JhZ2VVc2FnZRIkLm1lbW9zLmFwaS52MS5HZXRTdG9yYWdlVXNhZ2VSZXF1ZXN0GiUubWVtb3MuYXBpLnYxLkdldFN0b3JhZ2VVc2FnZVJlc3BvbnNlIh2C0+STAhcSFS9hcGkvdjEvZGlhcnkvc3RvcmFnZRKkAQoXQmF0Y2hVcGRhdGVEaWFyeUVudHJpZXMSLC5tZW1vcy5hcGkudjEuQmF0Y2hVcGRhdGVEaWFyeUVudHJpZXNSZXF1ZXN0Gi0ubWVtb3MuYXBpLnYxLkJhdGNoVXBkYXRlRGlhcnlFbnRyaWVzUmVzcG9uc2UiLILT5JMCJjoBKiIhL2FwaS92MS9kaWFyeS9lbnRyaWVzOmJhdGNoVXBkYXRlEoUBChFJbXBvcnRNZW1vQXJjaGl2ZRImLm1lbW9zLmFwaS52MS5JbXBvcnRNZW1vQXJjaGl2ZVJlcXVlc3QaJy5tZW1vcy5hcGkudjEuSW1wb3J0TWVtb0FyY2hpdmVSZXNwb25zZSIfgtPkkwIZOgEqIhQvYXBpL3YxL2RpYXJ5OmltcG9ydEKpAQoQY29tLm1lbW9zLmFwaS52MUIRRGlhcnlTZXJ2aWNlUHJvdG9QAVowZ2l0aHViLmNvbS91c2VtZW1vcy9tZW1vcy9wcm90by9nZW4vYXBpL3YxO2FwaXYxogIDTUFYqgIMTWVtb3MuQXBpLlYxygIMTWVtb3NcQXBpXFYx4gIYTWVtb3NcQXBpXFYxXEdQQk1ldGFkYXRh6gIOTWVtb3M6OkFwaTo6VjFiBnByb3RvMw", [file_google_api_annotations, file_google_protobuf_timestamp]);
+  fileDesc("ChphcGkvdjEvZGlhcnlfc2VydmljZS5wcm90bxIMbWVtb3MuYXBpLnYxIjoKCkRpYXJ5TWVkaWESDAoEbmFtZRgBIAEoCRIQCghmaWxlbmFtZRgCIAEoCRIMCgR0eXBlGAMgASgJIpICCgpEaWFyeUVudHJ5EgwKBG5hbWUYASABKAkSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3VwZGF0ZV90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdleGNlcnB0GAQgASgJEgwKBHRhZ3MYBSADKAkSDQoFcGxhY2UYBiABKAkSJwoFbWVkaWEYByADKAsyGC5tZW1vcy5hcGkudjEuRGlhcnlNZWRpYRIOCgZoaWRkZW4YCCABKAgSDwoHY3JlYXRvchgJIAEoCRIcChRjcmVhdG9yX2Rpc3BsYXlfbmFtZRgKIAEoCSLWAQoXTGlzdERpYXJ5RW50cmllc1JlcXVlc3QSLgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWJ5X3VwZGF0ZRgDIAEoCBIQCghhcmNoaXZlZBgEIAEoCBIRCglwYWdlX3NpemUYBSABKAUSEgoKcGFnZV90b2tlbhgGIAEoCRIRCgl3b3Jrc3BhY2UYByABKAgiXgoYTGlzdERpYXJ5RW50cmllc1Jlc3BvbnNlEikKB2VudHJpZXMYASADKAsyGC5tZW1vcy5hcGkudjEuRGlhcnlFbnRyeRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiGQoXR2V0RGlhcnlTZXR0aW5nc1JlcXVlc3QiIQoNRGlhcnlTZXR0aW5ncxIQCghiaXJ0aGRheRgBIAEoCSJAChpVcGRhdGVEaWFyeVNldHRpbmdzUmVxdWVzdBIVCghiaXJ0aGRheRgBIAEoCUgAiAEBQgsKCV9iaXJ0aGRheSI9ChZHZXRTdG9yYWdlVXNhZ2VSZXF1ZXN0EhAKCGluc3RhbmNlGAEgASgIEhEKCXdvcmtzcGFjZRgCIAEoCCKnAgoXR2V0U3RvcmFnZVVzYWdlUmVzcG9uc2USQgoKY2F0ZWdvcmllcxgBIAMoCzIuLm1lbW9zLmFwaS52MS5HZXRTdG9yYWdlVXNhZ2VSZXNwb25zZS5DYXRlZ29yeRIWCg51bmxpbmtlZF9jb3VudBgCIAEoAxIWCg51bmxpbmtlZF9ieXRlcxgDIAEoAxIcCg9hdmFpbGFibGVfYnl0ZXMYBCABKARIAIgBARIbCg5jYXBhY2l0eV9ieXRlcxgFIAEoBEgBiAEBGjYKCENhdGVnb3J5EgwKBGtpbmQYASABKAkSDQoFY291bnQYAiABKAMSDQoFYnl0ZXMYAyABKANCEgoQX2F2YWlsYWJsZV9ieXRlc0IRCg9fY2FwYWNpdHlfYnl0ZXMi+wEKHkJhdGNoVXBkYXRlRGlhcnlFbnRyaWVzUmVxdWVzdBINCgVuYW1lcxgBIAMoCRJDCgZhY3Rpb24YAiABKA4yMy5tZW1vcy5hcGkudjEuQmF0Y2hVcGRhdGVEaWFyeUVudHJpZXNSZXF1ZXN0LkFjdGlvbhILCgN0YWcYAyABKAkSDwoHbmV3X3RhZxgEIAEoCSJnCgZBY3Rpb24SFgoSQUNUSU9OX1VOU1BFQ0lGSUVEEAASCwoHQVJDSElWRRABEgsKB1JFU1RPUkUQAhILCgdBRERfVEFHEAMSDgoKUkVNT1ZFX1RBRxAEEg4KClJFTkFNRV9UQUcQBSIyCh9CYXRjaFVwZGF0ZURpYXJ5RW50cmllc1Jlc3BvbnNlEg8KB2NoYW5nZWQYASABKAUiqQIKGEltcG9ydE1lbW9BcmNoaXZlUmVxdWVzdBI9CgZhY3Rpb24YASABKA4yLS5tZW1vcy5hcGkudjEuSW1wb3J0TWVtb0FyY2hpdmVSZXF1ZXN0LkFjdGlvbhIOCgZ0YXJnZXQYAiABKAkSEgoKdG90YWxfc2l6ZRgDIAEoAxIRCgl1cGxvYWRfaWQYBCABKAkSFAoMd3JpdGVfb2Zmc2V0GAUgASgDEgwKBGRhdGEYBiABKAwSFwoPa2VlcF92aXNpYmlsaXR5GAcgASgIIloKBkFjdGlvbhIWChJBQ1RJT05fVU5TUEVDSUZJRUQQABIICgRPUEVOEAESCQoFV1JJVEUQAhILCgdQUkVWSUVXEAMSCgoGQ09NTUlUEAQSCgoGQ0FOQ0VMEAUiowIKGUltcG9ydE1lbW9BcmNoaXZlUmVzcG9uc2USEQoJdXBsb2FkX2lkGAEgASgJEhYKDmNvbW1pdHRlZF9zaXplGAIgASgDEhYKDm1heF9jaHVua19zaXplGAMgASgFEg8KB2FjY291bnQYBCABKAkSDQoFbWVtb3MYBSABKAUSEwoLYXR0YWNobWVudHMYBiABKAUSGAoQYXR0YWNobWVudF9ieXRlcxgHIAEoAxIPCgdza2lwcGVkGAggASgFEhAKCGNvbW1lbnRzGAkgASgFEhcKD21pc3NpbmdfcGFyZW50cxgKIAEoBRITCgtub25fcHJpdmF0ZRgLIAEoBRIRCgljb21taXR0ZWQYDCABKAgSEAoId2FybmluZ3MYDSABKAUyuAYKDERpYXJ5U2VydmljZRKAAQoQTGlzdERpYXJ5RW50cmllcxIlLm1lbW9zLmFwaS52MS5MaXN0RGlhcnlFbnRyaWVzUmVxdWVzdBomLm1lbW9zLmFwaS52MS5MaXN0RGlhcnlFbnRyaWVzUmVzcG9uc2UiHYLT5JMCFxIVL2FwaS92MS9kaWFyeS9lbnRyaWVzEnYKEEdldERpYXJ5U2V0dGluZ3MSJS5tZW1vcy5hcGkudjEuR2V0RGlhcnlTZXR0aW5nc1JlcXVlc3QaGy5tZW1vcy5hcGkudjEuRGlhcnlTZXR0aW5ncyIegtPkkwIYEhYvYXBpL3YxL2RpYXJ5L3NldHRpbmdzEn8KE1VwZGF0ZURpYXJ5U2V0dGluZ3MSKC5tZW1vcy5hcGkudjEuVXBkYXRlRGlhcnlTZXR0aW5nc1JlcXVlc3QaGy5tZW1vcy5hcGkudjEuRGlhcnlTZXR0aW5ncyIhgtPkkwIbOgEqMhYvYXBpL3YxL2RpYXJ5L3NldHRpbmdzEn0KD0dldFN0b3JhZ2VVc2FnZRIkLm1lbW9zLmFwaS52MS5HZXRTdG9yYWdlVXNhZ2VSZXF1ZXN0GiUubWVtb3MuYXBpLnYxLkdldFN0b3JhZ2VVc2FnZVJlc3BvbnNlIh2C0+STAhcSFS9hcGkvdjEvZGlhcnkvc3RvcmFnZRKkAQoXQmF0Y2hVcGRhdGVEaWFyeUVudHJpZXMSLC5tZW1vcy5hcGkudjEuQmF0Y2hVcGRhdGVEaWFyeUVudHJpZXNSZXF1ZXN0Gi0ubWVtb3MuYXBpLnYxLkJhdGNoVXBkYXRlRGlhcnlFbnRyaWVzUmVzcG9uc2UiLILT5JMCJjoBKiIhL2FwaS92MS9kaWFyeS9lbnRyaWVzOmJhdGNoVXBkYXRlEoUBChFJbXBvcnRNZW1vQXJjaGl2ZRImLm1lbW9zLmFwaS52MS5JbXBvcnRNZW1vQXJjaGl2ZVJlcXVlc3QaJy5tZW1vcy5hcGkudjEuSW1wb3J0TWVtb0FyY2hpdmVSZXNwb25zZSIfgtPkkwIZOgEqIhQvYXBpL3YxL2RpYXJ5OmltcG9ydEKpAQoQY29tLm1lbW9zLmFwaS52MUIRRGlhcnlTZXJ2aWNlUHJvdG9QAVowZ2l0aHViLmNvbS91c2VtZW1vcy9tZW1vcy9wcm90by9nZW4vYXBpL3YxO2FwaXYxogIDTUFYqgIMTWVtb3MuQXBpLlYxygIMTWVtb3NcQXBpXFYx4gIYTWVtb3NcQXBpXFYxXEdQQk1ldGFkYXRh6gIOTWVtb3M6OkFwaTo6VjFiBnByb3RvMw", [file_google_api_annotations, file_google_protobuf_timestamp]);
 
 /**
  * Only the metadata needed to link to the original media.
@@ -89,6 +89,18 @@ export type DiaryEntry = Message<"memos.api.v1.DiaryEntry"> & {
    * @generated from field: bool hidden = 8;
    */
   hidden: boolean;
+
+  /**
+   * Resource name of the author. Read access alone does not allow editing.
+   *
+   * @generated from field: string creator = 9;
+   */
+  creator: string;
+
+  /**
+   * @generated from field: string creator_display_name = 10;
+   */
+  creatorDisplayName: string;
 };
 
 /**
@@ -133,6 +145,13 @@ export type ListDiaryEntriesRequest = Message<"memos.api.v1.ListDiaryEntriesRequ
    * @generated from field: string page_token = 6;
    */
   pageToken: string;
+
+  /**
+   * Include other members' public and protected entries. Archives remain personal.
+   *
+   * @generated from field: bool workspace = 7;
+   */
+  workspace: boolean;
 };
 
 /**
@@ -165,6 +184,55 @@ export const ListDiaryEntriesResponseSchema: GenMessage<ListDiaryEntriesResponse
   messageDesc(file_api_v1_diary_service, 3);
 
 /**
+ * @generated from message memos.api.v1.GetDiarySettingsRequest
+ */
+export type GetDiarySettingsRequest = Message<"memos.api.v1.GetDiarySettingsRequest"> & {
+};
+
+/**
+ * Describes the message memos.api.v1.GetDiarySettingsRequest.
+ * Use `create(GetDiarySettingsRequestSchema)` to create a new message.
+ */
+export const GetDiarySettingsRequestSchema: GenMessage<GetDiarySettingsRequest> = /*@__PURE__*/
+  messageDesc(file_api_v1_diary_service, 4);
+
+/**
+ * @generated from message memos.api.v1.DiarySettings
+ */
+export type DiarySettings = Message<"memos.api.v1.DiarySettings"> & {
+  /**
+   * A local date (YYYY-MM-DD), or empty if unset.
+   *
+   * @generated from field: string birthday = 1;
+   */
+  birthday: string;
+};
+
+/**
+ * Describes the message memos.api.v1.DiarySettings.
+ * Use `create(DiarySettingsSchema)` to create a new message.
+ */
+export const DiarySettingsSchema: GenMessage<DiarySettings> = /*@__PURE__*/
+  messageDesc(file_api_v1_diary_service, 5);
+
+/**
+ * @generated from message memos.api.v1.UpdateDiarySettingsRequest
+ */
+export type UpdateDiarySettingsRequest = Message<"memos.api.v1.UpdateDiarySettingsRequest"> & {
+  /**
+   * @generated from field: optional string birthday = 1;
+   */
+  birthday?: string | undefined;
+};
+
+/**
+ * Describes the message memos.api.v1.UpdateDiarySettingsRequest.
+ * Use `create(UpdateDiarySettingsRequestSchema)` to create a new message.
+ */
+export const UpdateDiarySettingsRequestSchema: GenMessage<UpdateDiarySettingsRequest> = /*@__PURE__*/
+  messageDesc(file_api_v1_diary_service, 6);
+
+/**
  * @generated from message memos.api.v1.GetStorageUsageRequest
  */
 export type GetStorageUsageRequest = Message<"memos.api.v1.GetStorageUsageRequest"> & {
@@ -172,6 +240,11 @@ export type GetStorageUsageRequest = Message<"memos.api.v1.GetStorageUsageReques
    * @generated from field: bool instance = 1;
    */
   instance: boolean;
+
+  /**
+   * @generated from field: bool workspace = 2;
+   */
+  workspace: boolean;
 };
 
 /**
@@ -179,7 +252,7 @@ export type GetStorageUsageRequest = Message<"memos.api.v1.GetStorageUsageReques
  * Use `create(GetStorageUsageRequestSchema)` to create a new message.
  */
 export const GetStorageUsageRequestSchema: GenMessage<GetStorageUsageRequest> = /*@__PURE__*/
-  messageDesc(file_api_v1_diary_service, 4);
+  messageDesc(file_api_v1_diary_service, 7);
 
 /**
  * @generated from message memos.api.v1.GetStorageUsageResponse
@@ -218,7 +291,7 @@ export type GetStorageUsageResponse = Message<"memos.api.v1.GetStorageUsageRespo
  * Use `create(GetStorageUsageResponseSchema)` to create a new message.
  */
 export const GetStorageUsageResponseSchema: GenMessage<GetStorageUsageResponse> = /*@__PURE__*/
-  messageDesc(file_api_v1_diary_service, 5);
+  messageDesc(file_api_v1_diary_service, 8);
 
 /**
  * @generated from message memos.api.v1.GetStorageUsageResponse.Category
@@ -247,7 +320,7 @@ export type GetStorageUsageResponse_Category = Message<"memos.api.v1.GetStorageU
  * Use `create(GetStorageUsageResponse_CategorySchema)` to create a new message.
  */
 export const GetStorageUsageResponse_CategorySchema: GenMessage<GetStorageUsageResponse_Category> = /*@__PURE__*/
-  messageDesc(file_api_v1_diary_service, 5, 0);
+  messageDesc(file_api_v1_diary_service, 8, 0);
 
 /**
  * @generated from message memos.api.v1.BatchUpdateDiaryEntriesRequest
@@ -281,7 +354,7 @@ export type BatchUpdateDiaryEntriesRequest = Message<"memos.api.v1.BatchUpdateDi
  * Use `create(BatchUpdateDiaryEntriesRequestSchema)` to create a new message.
  */
 export const BatchUpdateDiaryEntriesRequestSchema: GenMessage<BatchUpdateDiaryEntriesRequest> = /*@__PURE__*/
-  messageDesc(file_api_v1_diary_service, 6);
+  messageDesc(file_api_v1_diary_service, 9);
 
 /**
  * @generated from enum memos.api.v1.BatchUpdateDiaryEntriesRequest.Action
@@ -322,7 +395,7 @@ export enum BatchUpdateDiaryEntriesRequest_Action {
  * Describes the enum memos.api.v1.BatchUpdateDiaryEntriesRequest.Action.
  */
 export const BatchUpdateDiaryEntriesRequest_ActionSchema: GenEnum<BatchUpdateDiaryEntriesRequest_Action> = /*@__PURE__*/
-  enumDesc(file_api_v1_diary_service, 6, 0);
+  enumDesc(file_api_v1_diary_service, 9, 0);
 
 /**
  * @generated from message memos.api.v1.BatchUpdateDiaryEntriesResponse
@@ -339,7 +412,7 @@ export type BatchUpdateDiaryEntriesResponse = Message<"memos.api.v1.BatchUpdateD
  * Use `create(BatchUpdateDiaryEntriesResponseSchema)` to create a new message.
  */
 export const BatchUpdateDiaryEntriesResponseSchema: GenMessage<BatchUpdateDiaryEntriesResponse> = /*@__PURE__*/
-  messageDesc(file_api_v1_diary_service, 7);
+  messageDesc(file_api_v1_diary_service, 10);
 
 /**
  * @generated from message memos.api.v1.ImportMemoArchiveRequest
@@ -392,7 +465,7 @@ export type ImportMemoArchiveRequest = Message<"memos.api.v1.ImportMemoArchiveRe
  * Use `create(ImportMemoArchiveRequestSchema)` to create a new message.
  */
 export const ImportMemoArchiveRequestSchema: GenMessage<ImportMemoArchiveRequest> = /*@__PURE__*/
-  messageDesc(file_api_v1_diary_service, 8);
+  messageDesc(file_api_v1_diary_service, 11);
 
 /**
  * @generated from enum memos.api.v1.ImportMemoArchiveRequest.Action
@@ -433,7 +506,7 @@ export enum ImportMemoArchiveRequest_Action {
  * Describes the enum memos.api.v1.ImportMemoArchiveRequest.Action.
  */
 export const ImportMemoArchiveRequest_ActionSchema: GenEnum<ImportMemoArchiveRequest_Action> = /*@__PURE__*/
-  enumDesc(file_api_v1_diary_service, 8, 0);
+  enumDesc(file_api_v1_diary_service, 11, 0);
 
 /**
  * @generated from message memos.api.v1.ImportMemoArchiveResponse
@@ -510,10 +583,10 @@ export type ImportMemoArchiveResponse = Message<"memos.api.v1.ImportMemoArchiveR
  * Use `create(ImportMemoArchiveResponseSchema)` to create a new message.
  */
 export const ImportMemoArchiveResponseSchema: GenMessage<ImportMemoArchiveResponse> = /*@__PURE__*/
-  messageDesc(file_api_v1_diary_service, 9);
+  messageDesc(file_api_v1_diary_service, 12);
 
 /**
- * DiaryService provides account-scoped views and bulk operations.
+ * DiaryService provides workspace and personal views and bulk operations.
  *
  * @generated from service memos.api.v1.DiaryService
  */
@@ -529,7 +602,27 @@ export const DiaryService: GenService<{
     output: typeof ListDiaryEntriesResponseSchema;
   },
   /**
-   * Reports attachment sizes for this user or, for administrators, the instance.
+   * Reads the shared anniversary used only by authenticated workspace members.
+   *
+   * @generated from rpc memos.api.v1.DiaryService.GetDiarySettings
+   */
+  getDiarySettings: {
+    methodKind: "unary";
+    input: typeof GetDiarySettingsRequestSchema;
+    output: typeof DiarySettingsSchema;
+  },
+  /**
+   * Administrators can set or clear the workspace birthday.
+   *
+   * @generated from rpc memos.api.v1.DiaryService.UpdateDiarySettings
+   */
+  updateDiarySettings: {
+    methodKind: "unary";
+    input: typeof UpdateDiarySettingsRequestSchema;
+    output: typeof DiarySettingsSchema;
+  },
+  /**
+   * Reports the requested attachment totals. Only admins may request disk space.
    *
    * @generated from rpc memos.api.v1.DiaryService.GetStorageUsage
    */

@@ -7,14 +7,27 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "gen/api/v1";
 
-// DiaryService provides account-scoped views and bulk operations.
+// DiaryService provides workspace and personal views and bulk operations.
 service DiaryService {
   // Lists lightweight journal entries, excluding comments.
   rpc ListDiaryEntries(ListDiaryEntriesRequest) returns (ListDiaryEntriesResponse) {
     option (google.api.http) = {get: "/api/v1/diary/entries"};
   }
 
-  // Reports attachment sizes for this user or, for administrators, the instance.
+  // Reads the shared anniversary used only by authenticated workspace members.
+  rpc GetDiarySettings(GetDiarySettingsRequest) returns (DiarySettings) {
+    option (google.api.http) = {get: "/api/v1/diary/settings"};
+  }
+
+  // Administrators can set or clear the workspace birthday.
+  rpc UpdateDiarySettings(UpdateDiarySettingsRequest) returns (DiarySettings) {
+    option (google.api.http) = {
+      patch: "/api/v1/diary/settings"
+      body: "*"
+    };
+  }
+
+  // Reports the requested attachment totals. Only admins may request disk space.
   rpc GetStorageUsage(GetStorageUsageRequest) returns (GetStorageUsageResponse) {
     option (google.api.http) = {get: "/api/v1/diary/storage"};
   }
@@ -53,6 +66,9 @@ message DiaryEntry {
   repeated DiaryMedia media = 7;
   // NSFW entries contribute to counts but never expose a card preview.
   bool hidden = 8;
+  // Resource name of the author. Read access alone does not allow editing.
+  string creator = 9;
+  string creator_display_name = 10;
 }
 
 message ListDiaryEntriesRequest {
@@ -63,6 +79,8 @@ message ListDiaryEntriesRequest {
   bool archived = 4;
   int32 page_size = 5;
   string page_token = 6;
+  // Include other members' public and protected entries. Archives remain personal.
+  bool workspace = 7;
 }
 
 message ListDiaryEntriesResponse {
@@ -70,8 +88,20 @@ message ListDiaryEntriesResponse {
   string next_page_token = 2;
 }
 
+message GetDiarySettingsRequest {}
+
+message DiarySettings {
+  // A local date (YYYY-MM-DD), or empty if unset.
+  string birthday = 1;
+}
+
+message UpdateDiarySettingsRequest {
+  optional string birthday = 1;
+}
+
 message GetStorageUsageRequest {
   bool instance = 1;
+  bool workspace = 2;
 }
 
 message GetStorageUsageResponse {

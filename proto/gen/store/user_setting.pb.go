@@ -242,8 +242,10 @@ type GeneralUserSetting struct {
 	Theme string `protobuf:"bytes,3,opt,name=theme,proto3" json:"theme,omitempty"`
 	// The default visibility of the memo comments.
 	CommentDefaultVisibility string `protobuf:"bytes,4,opt,name=comment_default_visibility,json=commentDefaultVisibility,proto3" json:"comment_default_visibility,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Views limited to the caller. All other views use workspace visibility.
+	PersonalViews []string `protobuf:"bytes,100,rep,name=personal_views,json=personalViews,proto3" json:"personal_views,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GeneralUserSetting) Reset() {
@@ -302,6 +304,13 @@ func (x *GeneralUserSetting) GetCommentDefaultVisibility() string {
 		return x.CommentDefaultVisibility
 	}
 	return ""
+}
+
+func (x *GeneralUserSetting) GetPersonalViews() []string {
+	if x != nil {
+		return x.PersonalViews
+	}
+	return nil
 }
 
 type RefreshTokensUserSetting struct {
@@ -875,12 +884,13 @@ const file_store_user_setting_proto_rawDesc = "" +
 	"\bWEBHOOKS\x10\x05\x12\x12\n" +
 	"\x0eREFRESH_TOKENS\x10\x06\x12\x1a\n" +
 	"\x16PERSONAL_ACCESS_TOKENS\x10\aB\a\n" +
-	"\x05value\"\xa9\x01\n" +
+	"\x05value\"\xd0\x01\n" +
 	"\x12GeneralUserSetting\x12\x16\n" +
 	"\x06locale\x18\x01 \x01(\tR\x06locale\x12'\n" +
 	"\x0fmemo_visibility\x18\x02 \x01(\tR\x0ememoVisibility\x12\x14\n" +
 	"\x05theme\x18\x03 \x01(\tR\x05theme\x12<\n" +
-	"\x1acomment_default_visibility\x18\x04 \x01(\tR\x18commentDefaultVisibility\"\xa4\x04\n" +
+	"\x1acomment_default_visibility\x18\x04 \x01(\tR\x18commentDefaultVisibility\x12%\n" +
+	"\x0epersonal_views\x18d \x03(\tR\rpersonalViews\"\xa4\x04\n" +
 	"\x18RefreshTokensUserSetting\x12Y\n" +
 	"\x0erefresh_tokens\x18\x01 \x03(\v22.memos.store.RefreshTokensUserSetting.RefreshTokenR\rrefreshTokens\x1a\x94\x02\n" +
 	"\fRefreshToken\x12\x19\n" +

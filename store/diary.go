@@ -8,10 +8,10 @@ import (
 	"github.com/pkg/errors"
 )
 
-// DiaryQuery is scoped to one author and uses a (time, id) cursor.
-// Nil bounds include the entire account history.
+// DiaryQuery uses a (time, id) cursor within the authenticated viewer's scope.
 type DiaryQuery struct {
-	Author     int32
+	Viewer     int32
+	Workspace  bool
 	Status     RowStatus
 	ByUpdate   bool
 	Start, End *int64
@@ -22,7 +22,8 @@ type DiaryQuery struct {
 
 // DiaryEntry is a lightweight card without raw attachment data or credentials.
 type DiaryEntry struct {
-	ID                  int32
+	ID, CreatorID       int32
+	CreatorDisplayName  string
 	UID, Excerpt, Place string
 	Created, Updated    int64
 	Tags                []string
@@ -35,20 +36,30 @@ type DiaryMedia struct {
 	UID, Filename, Type string
 }
 
+// Apply the same rule as ListMemos to both the page and the media query.
+// Never include someone else's archived entries, even for an administrator.
+func (q DiaryQuery) visibility() string {
+	if q.Workspace && q.Status == Normal {
+		return "(m.creator_id=? OR m.visibility IN ('PUBLIC','PROTECTED'))"
+	}
+	return "m.creator_id=?"
+}
+
 // ListDiaryEntries loads a page and its media in two queries. The stable
 // seek cursor avoids offsets that shift when another device posts a memo.
 func (s *Store) ListDiaryEntries(ctx context.Context, q DiaryQuery) ([]*DiaryEntry, error) {
-	if q.Author <= 0 || q.Limit < 1 || q.Limit > 501 {
+	if q.Viewer <= 0 || q.Limit < 1 || q.Limit > 501 {
 		return nil, errors.New("invalid diary query")
 	}
 	col := "m.created_ts"
 	if q.ByUpdate {
 		col = "m.updated_ts"
 	}
-	args := []any{q.Author, q.Status}
+	args := []any{q.Viewer, q.Status}
 	query := `SELECT m.id,m.uid,` + s.readTime("m.created_ts") + "," + s.readTime("m.updated_ts") + `,
-        SUBSTR(m.content,1,128),m.payload FROM memo m
-        WHERE m.creator_id=? AND m.row_status=?
+        SUBSTR(m.content,1,128),m.payload,m.creator_id,COALESCE(NULLIF(u.nickname,''),u.username,'')
+        FROM memo m LEFT JOIN ` + s.diaryUsers() + ` u ON u.id=m.creator_id
+        WHERE ` + q.visibility() + ` AND m.row_status=?
         AND NOT EXISTS(SELECT 1 FROM memo_relation r WHERE r.memo_id=m.id AND r.type='COMMENT')`
 	ts := s.timeArgument()
 	if q.Start != nil {
@@ -72,12 +83,12 @@ func (s *Store) ListDiaryEntries(ctx context.Context, q DiaryQuery) ([]*DiaryEnt
 	}
 	defer rows.Close()
 	var page []*DiaryEntry
-	ids := []any{q.Author, q.Author, q.Status}
+	ids := []any{q.Viewer, q.Status}
 	byID := make(map[int32]*DiaryEntry)
 	for rows.Next() {
 		m := new(DiaryEntry)
 		var raw []byte
-		if err := rows.Scan(&m.ID, &m.UID, &m.Created, &m.Updated, &m.Excerpt, &raw); err != nil {
+		if err := rows.Scan(&m.ID, &m.UID, &m.Created, &m.Updated, &m.Excerpt, &raw, &m.CreatorID, &m.CreatorDisplayName); err != nil {
 			return nil, err
 		}
 		var props struct {
@@ -113,7 +124,7 @@ func (s *Store) ListDiaryEntries(ctx context.Context, q DiaryQuery) ([]*DiaryEnt
 	}
 	query = `SELECT a.memo_id,a.uid,a.filename,LOWER(a.type) FROM attachment a
        INNER JOIN memo m ON m.id=a.memo_id
-       WHERE a.creator_id=? AND m.creator_id=? AND m.row_status=? AND a.storage_type <> 'EXTERNAL'
+       WHERE ` + q.visibility() + ` AND m.row_status=? AND a.storage_type <> 'EXTERNAL'
        AND a.memo_id IN (?` + strings.Repeat(",?", len(byID)-1) + `)
        AND (LOWER(a.type) LIKE 'image/%' OR LOWER(a.type) LIKE 'video/%' OR LOWER(a.type) LIKE 'audio/%')
        ORDER BY a.created_ts DESC,a.id DESC`
@@ -141,19 +152,28 @@ type AttachmentUsage struct {
 	Count, Bytes, UnlinkedCount, UnlinkedBytes int64
 }
 
-// GetAttachmentUsage returns usage for one author, or all authors for a nil filter.
-// External links do not represent stored file bytes.
-func (s *Store) GetAttachmentUsage(ctx context.Context, author *int32) ([]AttachmentUsage, error) {
-	query := `SELECT CASE WHEN LOWER(type) LIKE 'image/%' THEN 'image'
-        WHEN LOWER(type) LIKE 'video/%' THEN 'video'
-        WHEN LOWER(type) LIKE 'audio/%' THEN 'audio' ELSE 'other' END AS media_kind,
-        COUNT(*),SUM(size),SUM(CASE WHEN memo_id IS NULL THEN 1 ELSE 0 END),
-        SUM(CASE WHEN memo_id IS NULL THEN size ELSE 0 END)
-        FROM attachment WHERE storage_type <> 'EXTERNAL'`
+// GetAttachmentUsage aggregates stored files with the same visibility as ListAttachments.
+// A nil viewer is reserved for the administrator's unrestricted totals.
+func (s *Store) GetAttachmentUsage(ctx context.Context, viewer *int32, workspace bool) ([]AttachmentUsage, error) {
+	query := `SELECT CASE WHEN LOWER(a.type) LIKE 'image/%' THEN 'image'
+        WHEN LOWER(a.type) LIKE 'video/%' THEN 'video'
+        WHEN LOWER(a.type) LIKE 'audio/%' THEN 'audio' ELSE 'other' END AS media_kind,
+        COUNT(*),SUM(a.size),SUM(CASE WHEN a.memo_id IS NULL THEN 1 ELSE 0 END),
+        SUM(CASE WHEN a.memo_id IS NULL THEN a.size ELSE 0 END)
+        FROM attachment a`
 	var args []any
-	if author != nil {
-		query += " AND creator_id=?"
-		args = append(args, *author)
+	if viewer != nil {
+		query += ` LEFT JOIN memo m ON m.id=a.memo_id
+            WHERE ((m.id IS NULL AND a.creator_id=?) OR m.creator_id=? OR
+                (m.row_status='NORMAL' AND m.visibility IN ('PUBLIC','PROTECTED')))`
+		args = append(args, *viewer, *viewer)
+		if !workspace {
+			query += " AND a.creator_id=?"
+			args = append(args, *viewer)
+		}
+		query += " AND a.storage_type <> 'EXTERNAL'"
+	} else {
+		query += " WHERE a.storage_type <> 'EXTERNAL'"
 	}
 	query += " GROUP BY media_kind ORDER BY media_kind"
 	rows, err := s.driver.GetDB().QueryContext(ctx, s.bindDiarySQL(query), args...)

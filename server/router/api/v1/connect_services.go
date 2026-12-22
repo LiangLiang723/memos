@@ -548,6 +548,24 @@ func (s *ConnectServiceHandler) ListDiaryEntries(ctx context.Context, req *conne
 	return connect.NewResponse(resp), nil
 }
 
+// GetDiarySettings delegates to the authenticated diary service.
+func (s *ConnectServiceHandler) GetDiarySettings(ctx context.Context, req *connect.Request[v1pb.GetDiarySettingsRequest]) (*connect.Response[v1pb.DiarySettings], error) {
+	resp, err := s.APIV1Service.GetDiarySettings(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// UpdateDiarySettings delegates to the authenticated diary service.
+func (s *ConnectServiceHandler) UpdateDiarySettings(ctx context.Context, req *connect.Request[v1pb.UpdateDiarySettingsRequest]) (*connect.Response[v1pb.DiarySettings], error) {
+	resp, err := s.APIV1Service.UpdateDiarySettings(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
 // GetStorageUsage delegates to the authenticated diary service.
 func (s *ConnectServiceHandler) GetStorageUsage(ctx context.Context, req *connect.Request[v1pb.GetStorageUsageRequest]) (*connect.Response[v1pb.GetStorageUsageResponse], error) {
 	resp, err := s.APIV1Service.GetStorageUsage(ctx, req.Msg)

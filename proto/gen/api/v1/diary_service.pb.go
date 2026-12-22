@@ -78,7 +78,7 @@ func (x BatchUpdateDiaryEntriesRequest_Action) Number() protoreflect.EnumNumber 
 
 // Deprecated: Use BatchUpdateDiaryEntriesRequest_Action.Descriptor instead.
 func (BatchUpdateDiaryEntriesRequest_Action) EnumDescriptor() ([]byte, []int) {
-	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{6, 0}
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{9, 0}
 }
 
 type ImportMemoArchiveRequest_Action int32
@@ -136,7 +136,7 @@ func (x ImportMemoArchiveRequest_Action) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ImportMemoArchiveRequest_Action.Descriptor instead.
 func (ImportMemoArchiveRequest_Action) EnumDescriptor() ([]byte, []int) {
-	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{8, 0}
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{11, 0}
 }
 
 // Only the metadata needed to link to the original media.
@@ -210,9 +210,12 @@ type DiaryEntry struct {
 	Place      string                 `protobuf:"bytes,6,opt,name=place,proto3" json:"place,omitempty"`
 	Media      []*DiaryMedia          `protobuf:"bytes,7,rep,name=media,proto3" json:"media,omitempty"`
 	// NSFW entries contribute to counts but never expose a card preview.
-	Hidden        bool `protobuf:"varint,8,opt,name=hidden,proto3" json:"hidden,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Hidden bool `protobuf:"varint,8,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	// Resource name of the author. Read access alone does not allow editing.
+	Creator            string `protobuf:"bytes,9,opt,name=creator,proto3" json:"creator,omitempty"`
+	CreatorDisplayName string `protobuf:"bytes,10,opt,name=creator_display_name,json=creatorDisplayName,proto3" json:"creator_display_name,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *DiaryEntry) Reset() {
@@ -301,15 +304,31 @@ func (x *DiaryEntry) GetHidden() bool {
 	return false
 }
 
+func (x *DiaryEntry) GetCreator() string {
+	if x != nil {
+		return x.Creator
+	}
+	return ""
+}
+
+func (x *DiaryEntry) GetCreatorDisplayName() string {
+	if x != nil {
+		return x.CreatorDisplayName
+	}
+	return ""
+}
+
 type ListDiaryEntriesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Inclusive start and exclusive end, computed in the viewer's local timezone.
-	StartTime     *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	EndTime       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	ByUpdate      bool                   `protobuf:"varint,3,opt,name=by_update,json=byUpdate,proto3" json:"by_update,omitempty"`
-	Archived      bool                   `protobuf:"varint,4,opt,name=archived,proto3" json:"archived,omitempty"`
-	PageSize      int32                  `protobuf:"varint,5,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string                 `protobuf:"bytes,6,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	StartTime *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	ByUpdate  bool                   `protobuf:"varint,3,opt,name=by_update,json=byUpdate,proto3" json:"by_update,omitempty"`
+	Archived  bool                   `protobuf:"varint,4,opt,name=archived,proto3" json:"archived,omitempty"`
+	PageSize  int32                  `protobuf:"varint,5,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string                 `protobuf:"bytes,6,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Include other members' public and protected entries. Archives remain personal.
+	Workspace     bool `protobuf:"varint,7,opt,name=workspace,proto3" json:"workspace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -386,6 +405,13 @@ func (x *ListDiaryEntriesRequest) GetPageToken() string {
 	return ""
 }
 
+func (x *ListDiaryEntriesRequest) GetWorkspace() bool {
+	if x != nil {
+		return x.Workspace
+	}
+	return false
+}
+
 type ListDiaryEntriesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Entries       []*DiaryEntry          `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
@@ -438,16 +464,142 @@ func (x *ListDiaryEntriesResponse) GetNextPageToken() string {
 	return ""
 }
 
+type GetDiarySettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDiarySettingsRequest) Reset() {
+	*x = GetDiarySettingsRequest{}
+	mi := &file_api_v1_diary_service_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDiarySettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDiarySettingsRequest) ProtoMessage() {}
+
+func (x *GetDiarySettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_diary_service_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDiarySettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetDiarySettingsRequest) Descriptor() ([]byte, []int) {
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{4}
+}
+
+type DiarySettings struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A local date (YYYY-MM-DD), or empty if unset.
+	Birthday      string `protobuf:"bytes,1,opt,name=birthday,proto3" json:"birthday,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiarySettings) Reset() {
+	*x = DiarySettings{}
+	mi := &file_api_v1_diary_service_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiarySettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiarySettings) ProtoMessage() {}
+
+func (x *DiarySettings) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_diary_service_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiarySettings.ProtoReflect.Descriptor instead.
+func (*DiarySettings) Descriptor() ([]byte, []int) {
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *DiarySettings) GetBirthday() string {
+	if x != nil {
+		return x.Birthday
+	}
+	return ""
+}
+
+type UpdateDiarySettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Birthday      *string                `protobuf:"bytes,1,opt,name=birthday,proto3,oneof" json:"birthday,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateDiarySettingsRequest) Reset() {
+	*x = UpdateDiarySettingsRequest{}
+	mi := &file_api_v1_diary_service_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateDiarySettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateDiarySettingsRequest) ProtoMessage() {}
+
+func (x *UpdateDiarySettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_diary_service_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateDiarySettingsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateDiarySettingsRequest) Descriptor() ([]byte, []int) {
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UpdateDiarySettingsRequest) GetBirthday() string {
+	if x != nil && x.Birthday != nil {
+		return *x.Birthday
+	}
+	return ""
+}
+
 type GetStorageUsageRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Instance      bool                   `protobuf:"varint,1,opt,name=instance,proto3" json:"instance,omitempty"`
+	Workspace     bool                   `protobuf:"varint,2,opt,name=workspace,proto3" json:"workspace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetStorageUsageRequest) Reset() {
 	*x = GetStorageUsageRequest{}
-	mi := &file_api_v1_diary_service_proto_msgTypes[4]
+	mi := &file_api_v1_diary_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -459,7 +611,7 @@ func (x *GetStorageUsageRequest) String() string {
 func (*GetStorageUsageRequest) ProtoMessage() {}
 
 func (x *GetStorageUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_diary_service_proto_msgTypes[4]
+	mi := &file_api_v1_diary_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -472,12 +624,19 @@ func (x *GetStorageUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStorageUsageRequest.ProtoReflect.Descriptor instead.
 func (*GetStorageUsageRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{4}
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetStorageUsageRequest) GetInstance() bool {
 	if x != nil {
 		return x.Instance
+	}
+	return false
+}
+
+func (x *GetStorageUsageRequest) GetWorkspace() bool {
+	if x != nil {
+		return x.Workspace
 	}
 	return false
 }
@@ -496,7 +655,7 @@ type GetStorageUsageResponse struct {
 
 func (x *GetStorageUsageResponse) Reset() {
 	*x = GetStorageUsageResponse{}
-	mi := &file_api_v1_diary_service_proto_msgTypes[5]
+	mi := &file_api_v1_diary_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -508,7 +667,7 @@ func (x *GetStorageUsageResponse) String() string {
 func (*GetStorageUsageResponse) ProtoMessage() {}
 
 func (x *GetStorageUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_diary_service_proto_msgTypes[5]
+	mi := &file_api_v1_diary_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -521,7 +680,7 @@ func (x *GetStorageUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStorageUsageResponse.ProtoReflect.Descriptor instead.
 func (*GetStorageUsageResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{5}
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetStorageUsageResponse) GetCategories() []*GetStorageUsageResponse_Category {
@@ -572,7 +731,7 @@ type BatchUpdateDiaryEntriesRequest struct {
 
 func (x *BatchUpdateDiaryEntriesRequest) Reset() {
 	*x = BatchUpdateDiaryEntriesRequest{}
-	mi := &file_api_v1_diary_service_proto_msgTypes[6]
+	mi := &file_api_v1_diary_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -584,7 +743,7 @@ func (x *BatchUpdateDiaryEntriesRequest) String() string {
 func (*BatchUpdateDiaryEntriesRequest) ProtoMessage() {}
 
 func (x *BatchUpdateDiaryEntriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_diary_service_proto_msgTypes[6]
+	mi := &file_api_v1_diary_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -597,7 +756,7 @@ func (x *BatchUpdateDiaryEntriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchUpdateDiaryEntriesRequest.ProtoReflect.Descriptor instead.
 func (*BatchUpdateDiaryEntriesRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{6}
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *BatchUpdateDiaryEntriesRequest) GetNames() []string {
@@ -637,7 +796,7 @@ type BatchUpdateDiaryEntriesResponse struct {
 
 func (x *BatchUpdateDiaryEntriesResponse) Reset() {
 	*x = BatchUpdateDiaryEntriesResponse{}
-	mi := &file_api_v1_diary_service_proto_msgTypes[7]
+	mi := &file_api_v1_diary_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -649,7 +808,7 @@ func (x *BatchUpdateDiaryEntriesResponse) String() string {
 func (*BatchUpdateDiaryEntriesResponse) ProtoMessage() {}
 
 func (x *BatchUpdateDiaryEntriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_diary_service_proto_msgTypes[7]
+	mi := &file_api_v1_diary_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -662,7 +821,7 @@ func (x *BatchUpdateDiaryEntriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchUpdateDiaryEntriesResponse.ProtoReflect.Descriptor instead.
 func (*BatchUpdateDiaryEntriesResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{7}
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *BatchUpdateDiaryEntriesResponse) GetChanged() int32 {
@@ -690,7 +849,7 @@ type ImportMemoArchiveRequest struct {
 
 func (x *ImportMemoArchiveRequest) Reset() {
 	*x = ImportMemoArchiveRequest{}
-	mi := &file_api_v1_diary_service_proto_msgTypes[8]
+	mi := &file_api_v1_diary_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -702,7 +861,7 @@ func (x *ImportMemoArchiveRequest) String() string {
 func (*ImportMemoArchiveRequest) ProtoMessage() {}
 
 func (x *ImportMemoArchiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_diary_service_proto_msgTypes[8]
+	mi := &file_api_v1_diary_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -715,7 +874,7 @@ func (x *ImportMemoArchiveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportMemoArchiveRequest.ProtoReflect.Descriptor instead.
 func (*ImportMemoArchiveRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{8}
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ImportMemoArchiveRequest) GetAction() ImportMemoArchiveRequest_Action {
@@ -788,7 +947,7 @@ type ImportMemoArchiveResponse struct {
 
 func (x *ImportMemoArchiveResponse) Reset() {
 	*x = ImportMemoArchiveResponse{}
-	mi := &file_api_v1_diary_service_proto_msgTypes[9]
+	mi := &file_api_v1_diary_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -800,7 +959,7 @@ func (x *ImportMemoArchiveResponse) String() string {
 func (*ImportMemoArchiveResponse) ProtoMessage() {}
 
 func (x *ImportMemoArchiveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_diary_service_proto_msgTypes[9]
+	mi := &file_api_v1_diary_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -813,7 +972,7 @@ func (x *ImportMemoArchiveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportMemoArchiveResponse.ProtoReflect.Descriptor instead.
 func (*ImportMemoArchiveResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{9}
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ImportMemoArchiveResponse) GetUploadId() string {
@@ -919,7 +1078,7 @@ type GetStorageUsageResponse_Category struct {
 
 func (x *GetStorageUsageResponse_Category) Reset() {
 	*x = GetStorageUsageResponse_Category{}
-	mi := &file_api_v1_diary_service_proto_msgTypes[10]
+	mi := &file_api_v1_diary_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -931,7 +1090,7 @@ func (x *GetStorageUsageResponse_Category) String() string {
 func (*GetStorageUsageResponse_Category) ProtoMessage() {}
 
 func (x *GetStorageUsageResponse_Category) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_diary_service_proto_msgTypes[10]
+	mi := &file_api_v1_diary_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -944,7 +1103,7 @@ func (x *GetStorageUsageResponse_Category) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStorageUsageResponse_Category.ProtoReflect.Descriptor instead.
 func (*GetStorageUsageResponse_Category) Descriptor() ([]byte, []int) {
-	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{5, 0}
+	return file_api_v1_diary_service_proto_rawDescGZIP(), []int{8, 0}
 }
 
 func (x *GetStorageUsageResponse_Category) GetKind() string {
@@ -977,7 +1136,7 @@ const file_api_v1_diary_service_proto_rawDesc = "" +
 	"DiaryMedia\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bfilename\x18\x02 \x01(\tR\bfilename\x12\x12\n" +
-	"\x04type\x18\x03 \x01(\tR\x04type\"\xa6\x02\n" +
+	"\x04type\x18\x03 \x01(\tR\x04type\"\xf2\x02\n" +
 	"\n" +
 	"DiaryEntry\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12;\n" +
@@ -989,7 +1148,10 @@ const file_api_v1_diary_service_proto_rawDesc = "" +
 	"\x04tags\x18\x05 \x03(\tR\x04tags\x12\x14\n" +
 	"\x05place\x18\x06 \x01(\tR\x05place\x12.\n" +
 	"\x05media\x18\a \x03(\v2\x18.memos.api.v1.DiaryMediaR\x05media\x12\x16\n" +
-	"\x06hidden\x18\b \x01(\bR\x06hidden\"\x80\x02\n" +
+	"\x06hidden\x18\b \x01(\bR\x06hidden\x12\x18\n" +
+	"\acreator\x18\t \x01(\tR\acreator\x120\n" +
+	"\x14creator_display_name\x18\n" +
+	" \x01(\tR\x12creatorDisplayName\"\x9e\x02\n" +
 	"\x17ListDiaryEntriesRequest\x129\n" +
 	"\n" +
 	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
@@ -998,12 +1160,20 @@ const file_api_v1_diary_service_proto_rawDesc = "" +
 	"\barchived\x18\x04 \x01(\bR\barchived\x12\x1b\n" +
 	"\tpage_size\x18\x05 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x06 \x01(\tR\tpageToken\"v\n" +
+	"page_token\x18\x06 \x01(\tR\tpageToken\x12\x1c\n" +
+	"\tworkspace\x18\a \x01(\bR\tworkspace\"v\n" +
 	"\x18ListDiaryEntriesResponse\x122\n" +
 	"\aentries\x18\x01 \x03(\v2\x18.memos.api.v1.DiaryEntryR\aentries\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"4\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x19\n" +
+	"\x17GetDiarySettingsRequest\"+\n" +
+	"\rDiarySettings\x12\x1a\n" +
+	"\bbirthday\x18\x01 \x01(\tR\bbirthday\"J\n" +
+	"\x1aUpdateDiarySettingsRequest\x12\x1f\n" +
+	"\bbirthday\x18\x01 \x01(\tH\x00R\bbirthday\x88\x01\x01B\v\n" +
+	"\t_birthday\"R\n" +
 	"\x16GetStorageUsageRequest\x12\x1a\n" +
-	"\binstance\x18\x01 \x01(\bR\binstance\"\x84\x03\n" +
+	"\binstance\x18\x01 \x01(\bR\binstance\x12\x1c\n" +
+	"\tworkspace\x18\x02 \x01(\bR\tworkspace\"\x84\x03\n" +
 	"\x17GetStorageUsageResponse\x12N\n" +
 	"\n" +
 	"categories\x18\x01 \x03(\v2..memos.api.v1.GetStorageUsageResponse.CategoryR\n" +
@@ -1067,9 +1237,11 @@ const file_api_v1_diary_service_proto_rawDesc = "" +
 	"\vnon_private\x18\v \x01(\x05R\n" +
 	"nonPrivate\x12\x1c\n" +
 	"\tcommitted\x18\f \x01(\bR\tcommitted\x12\x1a\n" +
-	"\bwarnings\x18\r \x01(\x05R\bwarnings2\xbf\x04\n" +
+	"\bwarnings\x18\r \x01(\x05R\bwarnings2\xb8\x06\n" +
 	"\fDiaryService\x12\x80\x01\n" +
-	"\x10ListDiaryEntries\x12%.memos.api.v1.ListDiaryEntriesRequest\x1a&.memos.api.v1.ListDiaryEntriesResponse\"\x1d\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/diary/entries\x12}\n" +
+	"\x10ListDiaryEntries\x12%.memos.api.v1.ListDiaryEntriesRequest\x1a&.memos.api.v1.ListDiaryEntriesResponse\"\x1d\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/diary/entries\x12v\n" +
+	"\x10GetDiarySettings\x12%.memos.api.v1.GetDiarySettingsRequest\x1a\x1b.memos.api.v1.DiarySettings\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/api/v1/diary/settings\x12\x7f\n" +
+	"\x13UpdateDiarySettings\x12(.memos.api.v1.UpdateDiarySettingsRequest\x1a\x1b.memos.api.v1.DiarySettings\"!\x82\xd3\xe4\x93\x02\x1b:\x01*2\x16/api/v1/diary/settings\x12}\n" +
 	"\x0fGetStorageUsage\x12$.memos.api.v1.GetStorageUsageRequest\x1a%.memos.api.v1.GetStorageUsageResponse\"\x1d\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/diary/storage\x12\xa4\x01\n" +
 	"\x17BatchUpdateDiaryEntries\x12,.memos.api.v1.BatchUpdateDiaryEntriesRequest\x1a-.memos.api.v1.BatchUpdateDiaryEntriesResponse\",\x82\xd3\xe4\x93\x02&:\x01*\"!/api/v1/diary/entries:batchUpdate\x12\x85\x01\n" +
 	"\x11ImportMemoArchive\x12&.memos.api.v1.ImportMemoArchiveRequest\x1a'.memos.api.v1.ImportMemoArchiveResponse\"\x1f\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/api/v1/diary:importB\xa9\x01\n" +
@@ -1088,7 +1260,7 @@ func file_api_v1_diary_service_proto_rawDescGZIP() []byte {
 }
 
 var file_api_v1_diary_service_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_api_v1_diary_service_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_api_v1_diary_service_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_api_v1_diary_service_proto_goTypes = []any{
 	(BatchUpdateDiaryEntriesRequest_Action)(0), // 0: memos.api.v1.BatchUpdateDiaryEntriesRequest.Action
 	(ImportMemoArchiveRequest_Action)(0),       // 1: memos.api.v1.ImportMemoArchiveRequest.Action
@@ -1096,35 +1268,42 @@ var file_api_v1_diary_service_proto_goTypes = []any{
 	(*DiaryEntry)(nil),                         // 3: memos.api.v1.DiaryEntry
 	(*ListDiaryEntriesRequest)(nil),            // 4: memos.api.v1.ListDiaryEntriesRequest
 	(*ListDiaryEntriesResponse)(nil),           // 5: memos.api.v1.ListDiaryEntriesResponse
-	(*GetStorageUsageRequest)(nil),             // 6: memos.api.v1.GetStorageUsageRequest
-	(*GetStorageUsageResponse)(nil),            // 7: memos.api.v1.GetStorageUsageResponse
-	(*BatchUpdateDiaryEntriesRequest)(nil),     // 8: memos.api.v1.BatchUpdateDiaryEntriesRequest
-	(*BatchUpdateDiaryEntriesResponse)(nil),    // 9: memos.api.v1.BatchUpdateDiaryEntriesResponse
-	(*ImportMemoArchiveRequest)(nil),           // 10: memos.api.v1.ImportMemoArchiveRequest
-	(*ImportMemoArchiveResponse)(nil),          // 11: memos.api.v1.ImportMemoArchiveResponse
-	(*GetStorageUsageResponse_Category)(nil),   // 12: memos.api.v1.GetStorageUsageResponse.Category
-	(*timestamppb.Timestamp)(nil),              // 13: google.protobuf.Timestamp
+	(*GetDiarySettingsRequest)(nil),            // 6: memos.api.v1.GetDiarySettingsRequest
+	(*DiarySettings)(nil),                      // 7: memos.api.v1.DiarySettings
+	(*UpdateDiarySettingsRequest)(nil),         // 8: memos.api.v1.UpdateDiarySettingsRequest
+	(*GetStorageUsageRequest)(nil),             // 9: memos.api.v1.GetStorageUsageRequest
+	(*GetStorageUsageResponse)(nil),            // 10: memos.api.v1.GetStorageUsageResponse
+	(*BatchUpdateDiaryEntriesRequest)(nil),     // 11: memos.api.v1.BatchUpdateDiaryEntriesRequest
+	(*BatchUpdateDiaryEntriesResponse)(nil),    // 12: memos.api.v1.BatchUpdateDiaryEntriesResponse
+	(*ImportMemoArchiveRequest)(nil),           // 13: memos.api.v1.ImportMemoArchiveRequest
+	(*ImportMemoArchiveResponse)(nil),          // 14: memos.api.v1.ImportMemoArchiveResponse
+	(*GetStorageUsageResponse_Category)(nil),   // 15: memos.api.v1.GetStorageUsageResponse.Category
+	(*timestamppb.Timestamp)(nil),              // 16: google.protobuf.Timestamp
 }
 var file_api_v1_diary_service_proto_depIdxs = []int32{
-	13, // 0: memos.api.v1.DiaryEntry.create_time:type_name -> google.protobuf.Timestamp
-	13, // 1: memos.api.v1.DiaryEntry.update_time:type_name -> google.protobuf.Timestamp
+	16, // 0: memos.api.v1.DiaryEntry.create_time:type_name -> google.protobuf.Timestamp
+	16, // 1: memos.api.v1.DiaryEntry.update_time:type_name -> google.protobuf.Timestamp
 	2,  // 2: memos.api.v1.DiaryEntry.media:type_name -> memos.api.v1.DiaryMedia
-	13, // 3: memos.api.v1.ListDiaryEntriesRequest.start_time:type_name -> google.protobuf.Timestamp
-	13, // 4: memos.api.v1.ListDiaryEntriesRequest.end_time:type_name -> google.protobuf.Timestamp
+	16, // 3: memos.api.v1.ListDiaryEntriesRequest.start_time:type_name -> google.protobuf.Timestamp
+	16, // 4: memos.api.v1.ListDiaryEntriesRequest.end_time:type_name -> google.protobuf.Timestamp
 	3,  // 5: memos.api.v1.ListDiaryEntriesResponse.entries:type_name -> memos.api.v1.DiaryEntry
-	12, // 6: memos.api.v1.GetStorageUsageResponse.categories:type_name -> memos.api.v1.GetStorageUsageResponse.Category
+	15, // 6: memos.api.v1.GetStorageUsageResponse.categories:type_name -> memos.api.v1.GetStorageUsageResponse.Category
 	0,  // 7: memos.api.v1.BatchUpdateDiaryEntriesRequest.action:type_name -> memos.api.v1.BatchUpdateDiaryEntriesRequest.Action
 	1,  // 8: memos.api.v1.ImportMemoArchiveRequest.action:type_name -> memos.api.v1.ImportMemoArchiveRequest.Action
 	4,  // 9: memos.api.v1.DiaryService.ListDiaryEntries:input_type -> memos.api.v1.ListDiaryEntriesRequest
-	6,  // 10: memos.api.v1.DiaryService.GetStorageUsage:input_type -> memos.api.v1.GetStorageUsageRequest
-	8,  // 11: memos.api.v1.DiaryService.BatchUpdateDiaryEntries:input_type -> memos.api.v1.BatchUpdateDiaryEntriesRequest
-	10, // 12: memos.api.v1.DiaryService.ImportMemoArchive:input_type -> memos.api.v1.ImportMemoArchiveRequest
-	5,  // 13: memos.api.v1.DiaryService.ListDiaryEntries:output_type -> memos.api.v1.ListDiaryEntriesResponse
-	7,  // 14: memos.api.v1.DiaryService.GetStorageUsage:output_type -> memos.api.v1.GetStorageUsageResponse
-	9,  // 15: memos.api.v1.DiaryService.BatchUpdateDiaryEntries:output_type -> memos.api.v1.BatchUpdateDiaryEntriesResponse
-	11, // 16: memos.api.v1.DiaryService.ImportMemoArchive:output_type -> memos.api.v1.ImportMemoArchiveResponse
-	13, // [13:17] is the sub-list for method output_type
-	9,  // [9:13] is the sub-list for method input_type
+	6,  // 10: memos.api.v1.DiaryService.GetDiarySettings:input_type -> memos.api.v1.GetDiarySettingsRequest
+	8,  // 11: memos.api.v1.DiaryService.UpdateDiarySettings:input_type -> memos.api.v1.UpdateDiarySettingsRequest
+	9,  // 12: memos.api.v1.DiaryService.GetStorageUsage:input_type -> memos.api.v1.GetStorageUsageRequest
+	11, // 13: memos.api.v1.DiaryService.BatchUpdateDiaryEntries:input_type -> memos.api.v1.BatchUpdateDiaryEntriesRequest
+	13, // 14: memos.api.v1.DiaryService.ImportMemoArchive:input_type -> memos.api.v1.ImportMemoArchiveRequest
+	5,  // 15: memos.api.v1.DiaryService.ListDiaryEntries:output_type -> memos.api.v1.ListDiaryEntriesResponse
+	7,  // 16: memos.api.v1.DiaryService.GetDiarySettings:output_type -> memos.api.v1.DiarySettings
+	7,  // 17: memos.api.v1.DiaryService.UpdateDiarySettings:output_type -> memos.api.v1.DiarySettings
+	10, // 18: memos.api.v1.DiaryService.GetStorageUsage:output_type -> memos.api.v1.GetStorageUsageResponse
+	12, // 19: memos.api.v1.DiaryService.BatchUpdateDiaryEntries:output_type -> memos.api.v1.BatchUpdateDiaryEntriesResponse
+	14, // 20: memos.api.v1.DiaryService.ImportMemoArchive:output_type -> memos.api.v1.ImportMemoArchiveResponse
+	15, // [15:21] is the sub-list for method output_type
+	9,  // [9:15] is the sub-list for method input_type
 	9,  // [9:9] is the sub-list for extension type_name
 	9,  // [9:9] is the sub-list for extension extendee
 	0,  // [0:9] is the sub-list for field type_name
@@ -1135,14 +1314,15 @@ func file_api_v1_diary_service_proto_init() {
 	if File_api_v1_diary_service_proto != nil {
 		return
 	}
-	file_api_v1_diary_service_proto_msgTypes[5].OneofWrappers = []any{}
+	file_api_v1_diary_service_proto_msgTypes[6].OneofWrappers = []any{}
+	file_api_v1_diary_service_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_v1_diary_service_proto_rawDesc), len(file_api_v1_diary_service_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   11,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

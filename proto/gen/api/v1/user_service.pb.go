@@ -2418,8 +2418,10 @@ type UserSetting_GeneralSetting struct {
 	Theme string `protobuf:"bytes,4,opt,name=theme,proto3" json:"theme,omitempty"`
 	// The default visibility of the memo comments.
 	CommentDefaultVisibility string `protobuf:"bytes,5,opt,name=comment_default_visibility,json=commentDefaultVisibility,proto3" json:"comment_default_visibility,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Views limited to the caller. All other views use workspace visibility.
+	PersonalViews []string `protobuf:"bytes,100,rep,name=personal_views,json=personalViews,proto3" json:"personal_views,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UserSetting_GeneralSetting) Reset() {
@@ -2478,6 +2480,13 @@ func (x *UserSetting_GeneralSetting) GetCommentDefaultVisibility() string {
 		return x.CommentDefaultVisibility
 	}
 	return ""
+}
+
+func (x *UserSetting_GeneralSetting) GetPersonalViews() []string {
+	if x != nil {
+		return x.PersonalViews
+	}
+	return nil
 }
 
 // User webhooks configuration.
@@ -2691,16 +2700,17 @@ const file_api_v1_user_service_proto_rawDesc = "" +
 	"\x11memos.api.v1/UserR\x04name\"\x19\n" +
 	"\x17ListAllUserStatsRequest\"I\n" +
 	"\x18ListAllUserStatsResponse\x12-\n" +
-	"\x05stats\x18\x01 \x03(\v2\x17.memos.api.v1.UserStatsR\x05stats\"\xf4\x04\n" +
+	"\x05stats\x18\x01 \x03(\v2\x17.memos.api.v1.UserStatsR\x05stats\"\x9b\x05\n" +
 	"\vUserSetting\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12S\n" +
 	"\x0fgeneral_setting\x18\x02 \x01(\v2(.memos.api.v1.UserSetting.GeneralSettingH\x00R\x0egeneralSetting\x12V\n" +
-	"\x10webhooks_setting\x18\x05 \x01(\v2).memos.api.v1.UserSetting.WebhooksSettingH\x00R\x0fwebhooksSetting\x1a\xb9\x01\n" +
+	"\x10webhooks_setting\x18\x05 \x01(\v2).memos.api.v1.UserSetting.WebhooksSettingH\x00R\x0fwebhooksSetting\x1a\xe0\x01\n" +
 	"\x0eGeneralSetting\x12\x1b\n" +
 	"\x06locale\x18\x01 \x01(\tB\x03\xe0A\x01R\x06locale\x12,\n" +
 	"\x0fmemo_visibility\x18\x03 \x01(\tB\x03\xe0A\x01R\x0ememoVisibility\x12\x19\n" +
 	"\x05theme\x18\x04 \x01(\tB\x03\xe0A\x01R\x05theme\x12A\n" +
-	"\x1acomment_default_visibility\x18\x05 \x01(\tB\x03\xe0A\x01R\x18commentDefaultVisibility\x1aH\n" +
+	"\x1acomment_default_visibility\x18\x05 \x01(\tB\x03\xe0A\x01R\x18commentDefaultVisibility\x12%\n" +
+	"\x0epersonal_views\x18d \x03(\tR\rpersonalViews\x1aH\n" +
 	"\x0fWebhooksSetting\x125\n" +
 	"\bwebhooks\x18\x01 \x03(\v2\x19.memos.api.v1.UserWebhookR\bwebhooks\"5\n" +
 	"\x03Key\x12\x13\n" +

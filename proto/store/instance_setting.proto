@@ -14,6 +14,8 @@ enum InstanceSettingKey {
   STORAGE = 3;
   // MEMO_RELATED is the key for memo related settings.
   MEMO_RELATED = 4;
+  // Never served by the anonymous instance settings endpoint.
+  DIARY = 100;
 }
 
 message InstanceSetting {
@@ -23,7 +25,12 @@ message InstanceSetting {
     InstanceGeneralSetting general_setting = 3;
     InstanceStorageSetting storage_setting = 4;
     InstanceMemoRelatedSetting memo_related_setting = 5;
+    InstanceDiarySetting diary_setting = 100;
   }
+}
+
+message InstanceDiarySetting {
+  string birthday = 1;
 }
 
 message InstanceBasicSetting {

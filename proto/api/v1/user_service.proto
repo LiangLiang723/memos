@@ -398,6 +398,8 @@ message UserSetting {
     string theme = 4 [(google.api.field_behavior) = OPTIONAL];
     // The default visibility of the memo comments.
     string comment_default_visibility = 5 [(google.api.field_behavior) = OPTIONAL];
+    // Views limited to the caller. All other views use workspace visibility.
+    repeated string personal_views = 100;
   }
 
   // User webhooks configuration.

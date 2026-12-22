@@ -33,16 +33,19 @@ const (
 	InstanceSettingKey_STORAGE InstanceSettingKey = 3
 	// MEMO_RELATED is the key for memo related settings.
 	InstanceSettingKey_MEMO_RELATED InstanceSettingKey = 4
+	// Never served by the anonymous instance settings endpoint.
+	InstanceSettingKey_DIARY InstanceSettingKey = 100
 )
 
 // Enum value maps for InstanceSettingKey.
 var (
 	InstanceSettingKey_name = map[int32]string{
-		0: "INSTANCE_SETTING_KEY_UNSPECIFIED",
-		1: "BASIC",
-		2: "GENERAL",
-		3: "STORAGE",
-		4: "MEMO_RELATED",
+		0:   "INSTANCE_SETTING_KEY_UNSPECIFIED",
+		1:   "BASIC",
+		2:   "GENERAL",
+		3:   "STORAGE",
+		4:   "MEMO_RELATED",
+		100: "DIARY",
 	}
 	InstanceSettingKey_value = map[string]int32{
 		"INSTANCE_SETTING_KEY_UNSPECIFIED": 0,
@@ -50,6 +53,7 @@ var (
 		"GENERAL":                          2,
 		"STORAGE":                          3,
 		"MEMO_RELATED":                     4,
+		"DIARY":                            100,
 	}
 )
 
@@ -181,7 +185,7 @@ func (x InstanceStorageSetting_StorageType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use InstanceStorageSetting_StorageType.Descriptor instead.
 func (InstanceStorageSetting_StorageType) EnumDescriptor() ([]byte, []int) {
-	return file_store_instance_setting_proto_rawDescGZIP(), []int{4, 0}
+	return file_store_instance_setting_proto_rawDescGZIP(), []int{5, 0}
 }
 
 type InstanceSetting struct {
@@ -193,6 +197,7 @@ type InstanceSetting struct {
 	//	*InstanceSetting_GeneralSetting
 	//	*InstanceSetting_StorageSetting
 	//	*InstanceSetting_MemoRelatedSetting
+	//	*InstanceSetting_DiarySetting
 	Value         isInstanceSetting_Value `protobuf_oneof:"value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -278,6 +283,15 @@ func (x *InstanceSetting) GetMemoRelatedSetting() *InstanceMemoRelatedSetting {
 	return nil
 }
 
+func (x *InstanceSetting) GetDiarySetting() *InstanceDiarySetting {
+	if x != nil {
+		if x, ok := x.Value.(*InstanceSetting_DiarySetting); ok {
+			return x.DiarySetting
+		}
+	}
+	return nil
+}
+
 type isInstanceSetting_Value interface {
 	isInstanceSetting_Value()
 }
@@ -298,6 +312,10 @@ type InstanceSetting_MemoRelatedSetting struct {
 	MemoRelatedSetting *InstanceMemoRelatedSetting `protobuf:"bytes,5,opt,name=memo_related_setting,json=memoRelatedSetting,proto3,oneof"`
 }
 
+type InstanceSetting_DiarySetting struct {
+	DiarySetting *InstanceDiarySetting `protobuf:"bytes,100,opt,name=diary_setting,json=diarySetting,proto3,oneof"`
+}
+
 func (*InstanceSetting_BasicSetting) isInstanceSetting_Value() {}
 
 func (*InstanceSetting_GeneralSetting) isInstanceSetting_Value() {}
@@ -305,6 +323,52 @@ func (*InstanceSetting_GeneralSetting) isInstanceSetting_Value() {}
 func (*InstanceSetting_StorageSetting) isInstanceSetting_Value() {}
 
 func (*InstanceSetting_MemoRelatedSetting) isInstanceSetting_Value() {}
+
+func (*InstanceSetting_DiarySetting) isInstanceSetting_Value() {}
+
+type InstanceDiarySetting struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Birthday      string                 `protobuf:"bytes,1,opt,name=birthday,proto3" json:"birthday,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InstanceDiarySetting) Reset() {
+	*x = InstanceDiarySetting{}
+	mi := &file_store_instance_setting_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstanceDiarySetting) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstanceDiarySetting) ProtoMessage() {}
+
+func (x *InstanceDiarySetting) ProtoReflect() protoreflect.Message {
+	mi := &file_store_instance_setting_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstanceDiarySetting.ProtoReflect.Descriptor instead.
+func (*InstanceDiarySetting) Descriptor() ([]byte, []int) {
+	return file_store_instance_setting_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *InstanceDiarySetting) GetBirthday() string {
+	if x != nil {
+		return x.Birthday
+	}
+	return ""
+}
 
 type InstanceBasicSetting struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -318,7 +382,7 @@ type InstanceBasicSetting struct {
 
 func (x *InstanceBasicSetting) Reset() {
 	*x = InstanceBasicSetting{}
-	mi := &file_store_instance_setting_proto_msgTypes[1]
+	mi := &file_store_instance_setting_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -330,7 +394,7 @@ func (x *InstanceBasicSetting) String() string {
 func (*InstanceBasicSetting) ProtoMessage() {}
 
 func (x *InstanceBasicSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_store_instance_setting_proto_msgTypes[1]
+	mi := &file_store_instance_setting_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -343,7 +407,7 @@ func (x *InstanceBasicSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceBasicSetting.ProtoReflect.Descriptor instead.
 func (*InstanceBasicSetting) Descriptor() ([]byte, []int) {
-	return file_store_instance_setting_proto_rawDescGZIP(), []int{1}
+	return file_store_instance_setting_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *InstanceBasicSetting) GetSecretKey() string {
@@ -386,7 +450,7 @@ type InstanceGeneralSetting struct {
 
 func (x *InstanceGeneralSetting) Reset() {
 	*x = InstanceGeneralSetting{}
-	mi := &file_store_instance_setting_proto_msgTypes[2]
+	mi := &file_store_instance_setting_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -398,7 +462,7 @@ func (x *InstanceGeneralSetting) String() string {
 func (*InstanceGeneralSetting) ProtoMessage() {}
 
 func (x *InstanceGeneralSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_store_instance_setting_proto_msgTypes[2]
+	mi := &file_store_instance_setting_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -411,7 +475,7 @@ func (x *InstanceGeneralSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceGeneralSetting.ProtoReflect.Descriptor instead.
 func (*InstanceGeneralSetting) Descriptor() ([]byte, []int) {
-	return file_store_instance_setting_proto_rawDescGZIP(), []int{2}
+	return file_store_instance_setting_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *InstanceGeneralSetting) GetDisallowUserRegistration() bool {
@@ -481,7 +545,7 @@ type InstanceCustomProfile struct {
 
 func (x *InstanceCustomProfile) Reset() {
 	*x = InstanceCustomProfile{}
-	mi := &file_store_instance_setting_proto_msgTypes[3]
+	mi := &file_store_instance_setting_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -493,7 +557,7 @@ func (x *InstanceCustomProfile) String() string {
 func (*InstanceCustomProfile) ProtoMessage() {}
 
 func (x *InstanceCustomProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_store_instance_setting_proto_msgTypes[3]
+	mi := &file_store_instance_setting_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -506,7 +570,7 @@ func (x *InstanceCustomProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceCustomProfile.ProtoReflect.Descriptor instead.
 func (*InstanceCustomProfile) Descriptor() ([]byte, []int) {
-	return file_store_instance_setting_proto_rawDescGZIP(), []int{3}
+	return file_store_instance_setting_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *InstanceCustomProfile) GetTitle() string {
@@ -547,7 +611,7 @@ type InstanceStorageSetting struct {
 
 func (x *InstanceStorageSetting) Reset() {
 	*x = InstanceStorageSetting{}
-	mi := &file_store_instance_setting_proto_msgTypes[4]
+	mi := &file_store_instance_setting_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -559,7 +623,7 @@ func (x *InstanceStorageSetting) String() string {
 func (*InstanceStorageSetting) ProtoMessage() {}
 
 func (x *InstanceStorageSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_store_instance_setting_proto_msgTypes[4]
+	mi := &file_store_instance_setting_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -572,7 +636,7 @@ func (x *InstanceStorageSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceStorageSetting.ProtoReflect.Descriptor instead.
 func (*InstanceStorageSetting) Descriptor() ([]byte, []int) {
-	return file_store_instance_setting_proto_rawDescGZIP(), []int{4}
+	return file_store_instance_setting_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *InstanceStorageSetting) GetStorageType() InstanceStorageSetting_StorageType {
@@ -618,7 +682,7 @@ type StorageS3Config struct {
 
 func (x *StorageS3Config) Reset() {
 	*x = StorageS3Config{}
-	mi := &file_store_instance_setting_proto_msgTypes[5]
+	mi := &file_store_instance_setting_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -630,7 +694,7 @@ func (x *StorageS3Config) String() string {
 func (*StorageS3Config) ProtoMessage() {}
 
 func (x *StorageS3Config) ProtoReflect() protoreflect.Message {
-	mi := &file_store_instance_setting_proto_msgTypes[5]
+	mi := &file_store_instance_setting_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -643,7 +707,7 @@ func (x *StorageS3Config) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StorageS3Config.ProtoReflect.Descriptor instead.
 func (*StorageS3Config) Descriptor() ([]byte, []int) {
-	return file_store_instance_setting_proto_rawDescGZIP(), []int{5}
+	return file_store_instance_setting_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *StorageS3Config) GetAccessKeyId() string {
@@ -708,7 +772,7 @@ type InstanceMemoRelatedSetting struct {
 
 func (x *InstanceMemoRelatedSetting) Reset() {
 	*x = InstanceMemoRelatedSetting{}
-	mi := &file_store_instance_setting_proto_msgTypes[6]
+	mi := &file_store_instance_setting_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -720,7 +784,7 @@ func (x *InstanceMemoRelatedSetting) String() string {
 func (*InstanceMemoRelatedSetting) ProtoMessage() {}
 
 func (x *InstanceMemoRelatedSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_store_instance_setting_proto_msgTypes[6]
+	mi := &file_store_instance_setting_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -733,7 +797,7 @@ func (x *InstanceMemoRelatedSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceMemoRelatedSetting.ProtoReflect.Descriptor instead.
 func (*InstanceMemoRelatedSetting) Descriptor() ([]byte, []int) {
-	return file_store_instance_setting_proto_rawDescGZIP(), []int{6}
+	return file_store_instance_setting_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *InstanceMemoRelatedSetting) GetDisallowPublicVisibility() bool {
@@ -792,7 +856,7 @@ type InstanceMapSetting struct {
 
 func (x *InstanceMapSetting) Reset() {
 	*x = InstanceMapSetting{}
-	mi := &file_store_instance_setting_proto_msgTypes[7]
+	mi := &file_store_instance_setting_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -804,7 +868,7 @@ func (x *InstanceMapSetting) String() string {
 func (*InstanceMapSetting) ProtoMessage() {}
 
 func (x *InstanceMapSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_store_instance_setting_proto_msgTypes[7]
+	mi := &file_store_instance_setting_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -817,7 +881,7 @@ func (x *InstanceMapSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceMapSetting.ProtoReflect.Descriptor instead.
 func (*InstanceMapSetting) Descriptor() ([]byte, []int) {
-	return file_store_instance_setting_proto_rawDescGZIP(), []int{7}
+	return file_store_instance_setting_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *InstanceMapSetting) GetProvider() MapProvider {
@@ -845,14 +909,17 @@ var File_store_instance_setting_proto protoreflect.FileDescriptor
 
 const file_store_instance_setting_proto_rawDesc = "" +
 	"\n" +
-	"\x1cstore/instance_setting.proto\x12\vmemos.store\"\x94\x03\n" +
+	"\x1cstore/instance_setting.proto\x12\vmemos.store\"\xde\x03\n" +
 	"\x0fInstanceSetting\x121\n" +
 	"\x03key\x18\x01 \x01(\x0e2\x1f.memos.store.InstanceSettingKeyR\x03key\x12H\n" +
 	"\rbasic_setting\x18\x02 \x01(\v2!.memos.store.InstanceBasicSettingH\x00R\fbasicSetting\x12N\n" +
 	"\x0fgeneral_setting\x18\x03 \x01(\v2#.memos.store.InstanceGeneralSettingH\x00R\x0egeneralSetting\x12N\n" +
 	"\x0fstorage_setting\x18\x04 \x01(\v2#.memos.store.InstanceStorageSettingH\x00R\x0estorageSetting\x12[\n" +
-	"\x14memo_related_setting\x18\x05 \x01(\v2'.memos.store.InstanceMemoRelatedSettingH\x00R\x12memoRelatedSettingB\a\n" +
-	"\x05value\"\\\n" +
+	"\x14memo_related_setting\x18\x05 \x01(\v2'.memos.store.InstanceMemoRelatedSettingH\x00R\x12memoRelatedSetting\x12H\n" +
+	"\rdiary_setting\x18d \x01(\v2!.memos.store.InstanceDiarySettingH\x00R\fdiarySettingB\a\n" +
+	"\x05value\"2\n" +
+	"\x14InstanceDiarySetting\x12\x1a\n" +
+	"\bbirthday\x18\x01 \x01(\tR\bbirthday\"\\\n" +
 	"\x14InstanceBasicSetting\x12\x1d\n" +
 	"\n" +
 	"secret_key\x18\x01 \x01(\tR\tsecretKey\x12%\n" +
@@ -899,13 +966,14 @@ const file_store_instance_setting_proto_rawDesc = "" +
 	"\bprovider\x18\x01 \x01(\x0e2\x18.memos.store.MapProviderR\bprovider\x12 \n" +
 	"\famap_api_key\x18\x02 \x01(\tR\n" +
 	"amapApiKey\x12*\n" +
-	"\x11amap_security_key\x18\x03 \x01(\tR\x0famapSecurityKey*q\n" +
+	"\x11amap_security_key\x18\x03 \x01(\tR\x0famapSecurityKey*|\n" +
 	"\x12InstanceSettingKey\x12$\n" +
 	" INSTANCE_SETTING_KEY_UNSPECIFIED\x10\x00\x12\t\n" +
 	"\x05BASIC\x10\x01\x12\v\n" +
 	"\aGENERAL\x10\x02\x12\v\n" +
 	"\aSTORAGE\x10\x03\x12\x10\n" +
-	"\fMEMO_RELATED\x10\x04*J\n" +
+	"\fMEMO_RELATED\x10\x04\x12\t\n" +
+	"\x05DIARY\x10d*J\n" +
 	"\vMapProvider\x12\x1c\n" +
 	"\x18MAP_PROVIDER_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fOPEN_STREET_MAP\x10\x01\x12\b\n" +
@@ -925,36 +993,38 @@ func file_store_instance_setting_proto_rawDescGZIP() []byte {
 }
 
 var file_store_instance_setting_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_store_instance_setting_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_store_instance_setting_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_store_instance_setting_proto_goTypes = []any{
 	(InstanceSettingKey)(0),                 // 0: memos.store.InstanceSettingKey
 	(MapProvider)(0),                        // 1: memos.store.MapProvider
 	(InstanceStorageSetting_StorageType)(0), // 2: memos.store.InstanceStorageSetting.StorageType
 	(*InstanceSetting)(nil),                 // 3: memos.store.InstanceSetting
-	(*InstanceBasicSetting)(nil),            // 4: memos.store.InstanceBasicSetting
-	(*InstanceGeneralSetting)(nil),          // 5: memos.store.InstanceGeneralSetting
-	(*InstanceCustomProfile)(nil),           // 6: memos.store.InstanceCustomProfile
-	(*InstanceStorageSetting)(nil),          // 7: memos.store.InstanceStorageSetting
-	(*StorageS3Config)(nil),                 // 8: memos.store.StorageS3Config
-	(*InstanceMemoRelatedSetting)(nil),      // 9: memos.store.InstanceMemoRelatedSetting
-	(*InstanceMapSetting)(nil),              // 10: memos.store.InstanceMapSetting
+	(*InstanceDiarySetting)(nil),            // 4: memos.store.InstanceDiarySetting
+	(*InstanceBasicSetting)(nil),            // 5: memos.store.InstanceBasicSetting
+	(*InstanceGeneralSetting)(nil),          // 6: memos.store.InstanceGeneralSetting
+	(*InstanceCustomProfile)(nil),           // 7: memos.store.InstanceCustomProfile
+	(*InstanceStorageSetting)(nil),          // 8: memos.store.InstanceStorageSetting
+	(*StorageS3Config)(nil),                 // 9: memos.store.StorageS3Config
+	(*InstanceMemoRelatedSetting)(nil),      // 10: memos.store.InstanceMemoRelatedSetting
+	(*InstanceMapSetting)(nil),              // 11: memos.store.InstanceMapSetting
 }
 var file_store_instance_setting_proto_depIdxs = []int32{
 	0,  // 0: memos.store.InstanceSetting.key:type_name -> memos.store.InstanceSettingKey
-	4,  // 1: memos.store.InstanceSetting.basic_setting:type_name -> memos.store.InstanceBasicSetting
-	5,  // 2: memos.store.InstanceSetting.general_setting:type_name -> memos.store.InstanceGeneralSetting
-	7,  // 3: memos.store.InstanceSetting.storage_setting:type_name -> memos.store.InstanceStorageSetting
-	9,  // 4: memos.store.InstanceSetting.memo_related_setting:type_name -> memos.store.InstanceMemoRelatedSetting
-	6,  // 5: memos.store.InstanceGeneralSetting.custom_profile:type_name -> memos.store.InstanceCustomProfile
-	2,  // 6: memos.store.InstanceStorageSetting.storage_type:type_name -> memos.store.InstanceStorageSetting.StorageType
-	8,  // 7: memos.store.InstanceStorageSetting.s3_config:type_name -> memos.store.StorageS3Config
-	10, // 8: memos.store.InstanceMemoRelatedSetting.map_setting:type_name -> memos.store.InstanceMapSetting
-	1,  // 9: memos.store.InstanceMapSetting.provider:type_name -> memos.store.MapProvider
-	10, // [10:10] is the sub-list for method output_type
-	10, // [10:10] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	5,  // 1: memos.store.InstanceSetting.basic_setting:type_name -> memos.store.InstanceBasicSetting
+	6,  // 2: memos.store.InstanceSetting.general_setting:type_name -> memos.store.InstanceGeneralSetting
+	8,  // 3: memos.store.InstanceSetting.storage_setting:type_name -> memos.store.InstanceStorageSetting
+	10, // 4: memos.store.InstanceSetting.memo_related_setting:type_name -> memos.store.InstanceMemoRelatedSetting
+	4,  // 5: memos.store.InstanceSetting.diary_setting:type_name -> memos.store.InstanceDiarySetting
+	7,  // 6: memos.store.InstanceGeneralSetting.custom_profile:type_name -> memos.store.InstanceCustomProfile
+	2,  // 7: memos.store.InstanceStorageSetting.storage_type:type_name -> memos.store.InstanceStorageSetting.StorageType
+	9,  // 8: memos.store.InstanceStorageSetting.s3_config:type_name -> memos.store.StorageS3Config
+	11, // 9: memos.store.InstanceMemoRelatedSetting.map_setting:type_name -> memos.store.InstanceMapSetting
+	1,  // 10: memos.store.InstanceMapSetting.provider:type_name -> memos.store.MapProvider
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_store_instance_setting_proto_init() }
@@ -967,6 +1037,7 @@ func file_store_instance_setting_proto_init() {
 		(*InstanceSetting_GeneralSetting)(nil),
 		(*InstanceSetting_StorageSetting)(nil),
 		(*InstanceSetting_MemoRelatedSetting)(nil),
+		(*InstanceSetting_DiarySetting)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -974,7 +1045,7 @@ func file_store_instance_setting_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_store_instance_setting_proto_rawDesc), len(file_store_instance_setting_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

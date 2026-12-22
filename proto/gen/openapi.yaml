@@ -378,6 +378,11 @@ paths:
                   in: query
                   schema:
                     type: string
+                - name: workspace
+                  in: query
+                  description: Include other members' public and protected entries. Archives remain personal.
+                  schema:
+                    type: boolean
             responses:
                 "200":
                     description: OK
@@ -416,14 +421,61 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /api/v1/diary/settings:
+        get:
+            tags:
+                - DiaryService
+            description: Reads the shared anniversary used only by authenticated workspace members.
+            operationId: DiaryService_GetDiarySettings
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DiarySettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        patch:
+            tags:
+                - DiaryService
+            description: Administrators can set or clear the workspace birthday.
+            operationId: DiaryService_UpdateDiarySettings
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateDiarySettingsRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DiarySettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /api/v1/diary/storage:
         get:
             tags:
                 - DiaryService
-            description: Reports attachment sizes for this user or, for administrators, the instance.
+            description: Reports the requested attachment totals. Only admins may request disk space.
             operationId: DiaryService_GetStorageUsage
             parameters:
                 - name: instance
+                  in: query
+                  schema:
+                    type: boolean
+                - name: workspace
                   in: query
                   schema:
                     type: boolean
@@ -2342,6 +2394,11 @@ components:
                 hidden:
                     type: boolean
                     description: NSFW entries contribute to counts but never expose a card preview.
+                creator:
+                    type: string
+                    description: Resource name of the author. Read access alone does not allow editing.
+                creatorDisplayName:
+                    type: string
         DiaryMedia:
             type: object
             properties:
@@ -2352,6 +2409,12 @@ components:
                 type:
                     type: string
             description: Only the metadata needed to link to the original media.
+        DiarySettings:
+            type: object
+            properties:
+                birthday:
+                    type: string
+                    description: A local date (YYYY-MM-DD), or empty if unset.
         FieldMapping:
             type: object
             properties:
@@ -3352,6 +3415,11 @@ components:
             description: |-
                 S3 configuration for cloud storage backend.
                  Reference: https://developers.cloudflare.com/r2/examples/aws/aws-sdk-go/
+        UpdateDiarySettingsRequest:
+            type: object
+            properties:
+                birthday:
+                    type: string
         UploadAttachmentRequest:
             required:
                 - writeOffset
@@ -3579,6 +3647,11 @@ components:
                 commentDefaultVisibility:
                     type: string
                     description: The default visibility of the memo comments.
+                personalViews:
+                    type: array
+                    items:
+                        type: string
+                    description: Views limited to the caller. All other views use workspace visibility.
             description: General user settings configuration.
         UserSetting_WebhooksSetting:
             type: object
@@ -3678,7 +3751,7 @@ tags:
     - name: AttachmentService
     - name: AuthService
     - name: DiaryService
-      description: DiaryService provides account-scoped views and bulk operations.
+      description: DiaryService provides workspace and personal views and bulk operations.
     - name: IdentityProviderService
     - name: InstanceService
     - name: MemoService

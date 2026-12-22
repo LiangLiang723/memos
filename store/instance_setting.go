@@ -35,6 +35,8 @@ func (s *Store) UpsertInstanceSetting(ctx context.Context, upsert *storepb.Insta
 		valueBytes, err = protojson.Marshal(upsert.GetGeneralSetting())
 	} else if upsert.Key == storepb.InstanceSettingKey_STORAGE {
 		valueBytes, err = protojson.Marshal(upsert.GetStorageSetting())
+	} else if upsert.Key == storepb.InstanceSettingKey_DIARY {
+		valueBytes, err = protojson.Marshal(upsert.GetDiarySetting())
 	} else if upsert.Key == storepb.InstanceSettingKey_MEMO_RELATED {
 		valueBytes, err = protojson.Marshal(upsert.GetMemoRelatedSetting())
 	} else {
@@ -231,6 +233,12 @@ func convertInstanceSettingFromRaw(instanceSettingRaw *InstanceSetting) (*storep
 			return nil, err
 		}
 		instanceSetting.Value = &storepb.InstanceSetting_StorageSetting{StorageSetting: storageSetting}
+	case storepb.InstanceSettingKey_DIARY.String():
+		setting := &storepb.InstanceDiarySetting{}
+		if err := protojsonUnmarshaler.Unmarshal([]byte(instanceSettingRaw.Value), setting); err != nil {
+			return nil, err
+		}
+		instanceSetting.Value = &storepb.InstanceSetting_DiarySetting{DiarySetting: setting}
 	case storepb.InstanceSettingKey_MEMO_RELATED.String():
 		memoRelatedSetting := &storepb.InstanceMemoRelatedSetting{}
 		if err := protojsonUnmarshaler.Unmarshal([]byte(instanceSettingRaw.Value), memoRelatedSetting); err != nil {

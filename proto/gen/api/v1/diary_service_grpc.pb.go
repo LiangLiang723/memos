@@ -20,6 +20,8 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	DiaryService_ListDiaryEntries_FullMethodName        = "/memos.api.v1.DiaryService/ListDiaryEntries"
+	DiaryService_GetDiarySettings_FullMethodName        = "/memos.api.v1.DiaryService/GetDiarySettings"
+	DiaryService_UpdateDiarySettings_FullMethodName     = "/memos.api.v1.DiaryService/UpdateDiarySettings"
 	DiaryService_GetStorageUsage_FullMethodName         = "/memos.api.v1.DiaryService/GetStorageUsage"
 	DiaryService_BatchUpdateDiaryEntries_FullMethodName = "/memos.api.v1.DiaryService/BatchUpdateDiaryEntries"
 	DiaryService_ImportMemoArchive_FullMethodName       = "/memos.api.v1.DiaryService/ImportMemoArchive"
@@ -29,11 +31,15 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// DiaryService provides account-scoped views and bulk operations.
+// DiaryService provides workspace and personal views and bulk operations.
 type DiaryServiceClient interface {
 	// Lists lightweight journal entries, excluding comments.
 	ListDiaryEntries(ctx context.Context, in *ListDiaryEntriesRequest, opts ...grpc.CallOption) (*ListDiaryEntriesResponse, error)
-	// Reports attachment sizes for this user or, for administrators, the instance.
+	// Reads the shared anniversary used only by authenticated workspace members.
+	GetDiarySettings(ctx context.Context, in *GetDiarySettingsRequest, opts ...grpc.CallOption) (*DiarySettings, error)
+	// Administrators can set or clear the workspace birthday.
+	UpdateDiarySettings(ctx context.Context, in *UpdateDiarySettingsRequest, opts ...grpc.CallOption) (*DiarySettings, error)
+	// Reports the requested attachment totals. Only admins may request disk space.
 	GetStorageUsage(ctx context.Context, in *GetStorageUsageRequest, opts ...grpc.CallOption) (*GetStorageUsageResponse, error)
 	// Changes up to 100 of the caller's top-level entries atomically.
 	BatchUpdateDiaryEntries(ctx context.Context, in *BatchUpdateDiaryEntriesRequest, opts ...grpc.CallOption) (*BatchUpdateDiaryEntriesResponse, error)
@@ -53,6 +59,26 @@ func (c *diaryServiceClient) ListDiaryEntries(ctx context.Context, in *ListDiary
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListDiaryEntriesResponse)
 	err := c.cc.Invoke(ctx, DiaryService_ListDiaryEntries_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *diaryServiceClient) GetDiarySettings(ctx context.Context, in *GetDiarySettingsRequest, opts ...grpc.CallOption) (*DiarySettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DiarySettings)
+	err := c.cc.Invoke(ctx, DiaryService_GetDiarySettings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *diaryServiceClient) UpdateDiarySettings(ctx context.Context, in *UpdateDiarySettingsRequest, opts ...grpc.CallOption) (*DiarySettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DiarySettings)
+	err := c.cc.Invoke(ctx, DiaryService_UpdateDiarySettings_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -93,11 +119,15 @@ func (c *diaryServiceClient) ImportMemoArchive(ctx context.Context, in *ImportMe
 // All implementations must embed UnimplementedDiaryServiceServer
 // for forward compatibility.
 //
-// DiaryService provides account-scoped views and bulk operations.
+// DiaryService provides workspace and personal views and bulk operations.
 type DiaryServiceServer interface {
 	// Lists lightweight journal entries, excluding comments.
 	ListDiaryEntries(context.Context, *ListDiaryEntriesRequest) (*ListDiaryEntriesResponse, error)
-	// Reports attachment sizes for this user or, for administrators, the instance.
+	// Reads the shared anniversary used only by authenticated workspace members.
+	GetDiarySettings(context.Context, *GetDiarySettingsRequest) (*DiarySettings, error)
+	// Administrators can set or clear the workspace birthday.
+	UpdateDiarySettings(context.Context, *UpdateDiarySettingsRequest) (*DiarySettings, error)
+	// Reports the requested attachment totals. Only admins may request disk space.
 	GetStorageUsage(context.Context, *GetStorageUsageRequest) (*GetStorageUsageResponse, error)
 	// Changes up to 100 of the caller's top-level entries atomically.
 	BatchUpdateDiaryEntries(context.Context, *BatchUpdateDiaryEntriesRequest) (*BatchUpdateDiaryEntriesResponse, error)
@@ -115,6 +145,12 @@ type UnimplementedDiaryServiceServer struct{}
 
 func (UnimplementedDiaryServiceServer) ListDiaryEntries(context.Context, *ListDiaryEntriesRequest) (*ListDiaryEntriesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListDiaryEntries not implemented")
+}
+func (UnimplementedDiaryServiceServer) GetDiarySettings(context.Context, *GetDiarySettingsRequest) (*DiarySettings, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDiarySettings not implemented")
+}
+func (UnimplementedDiaryServiceServer) UpdateDiarySettings(context.Context, *UpdateDiarySettingsRequest) (*DiarySettings, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateDiarySettings not implemented")
 }
 func (UnimplementedDiaryServiceServer) GetStorageUsage(context.Context, *GetStorageUsageRequest) (*GetStorageUsageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetStorageUsage not implemented")
@@ -160,6 +196,42 @@ func _DiaryService_ListDiaryEntries_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(DiaryServiceServer).ListDiaryEntries(ctx, req.(*ListDiaryEntriesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DiaryService_GetDiarySettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDiarySettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DiaryServiceServer).GetDiarySettings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DiaryService_GetDiarySettings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DiaryServiceServer).GetDiarySettings(ctx, req.(*GetDiarySettingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DiaryService_UpdateDiarySettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateDiarySettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DiaryServiceServer).UpdateDiarySettings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DiaryService_UpdateDiarySettings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DiaryServiceServer).UpdateDiarySettings(ctx, req.(*UpdateDiarySettingsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -228,6 +300,14 @@ var DiaryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListDiaryEntries",
 			Handler:    _DiaryService_ListDiaryEntries_Handler,
+		},
+		{
+			MethodName: "GetDiarySettings",
+			Handler:    _DiaryService_GetDiarySettings_Handler,
+		},
+		{
+			MethodName: "UpdateDiarySettings",
+			Handler:    _DiaryService_UpdateDiarySettings_Handler,
 		},
 		{
 			MethodName: "GetStorageUsage",

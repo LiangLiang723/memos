@@ -36,6 +36,12 @@ const (
 	// DiaryServiceListDiaryEntriesProcedure is the fully-qualified name of the DiaryService's
 	// ListDiaryEntries RPC.
 	DiaryServiceListDiaryEntriesProcedure = "/memos.api.v1.DiaryService/ListDiaryEntries"
+	// DiaryServiceGetDiarySettingsProcedure is the fully-qualified name of the DiaryService's
+	// GetDiarySettings RPC.
+	DiaryServiceGetDiarySettingsProcedure = "/memos.api.v1.DiaryService/GetDiarySettings"
+	// DiaryServiceUpdateDiarySettingsProcedure is the fully-qualified name of the DiaryService's
+	// UpdateDiarySettings RPC.
+	DiaryServiceUpdateDiarySettingsProcedure = "/memos.api.v1.DiaryService/UpdateDiarySettings"
 	// DiaryServiceGetStorageUsageProcedure is the fully-qualified name of the DiaryService's
 	// GetStorageUsage RPC.
 	DiaryServiceGetStorageUsageProcedure = "/memos.api.v1.DiaryService/GetStorageUsage"
@@ -51,7 +57,11 @@ const (
 type DiaryServiceClient interface {
 	// Lists lightweight journal entries, excluding comments.
 	ListDiaryEntries(context.Context, *connect.Request[v1.ListDiaryEntriesRequest]) (*connect.Response[v1.ListDiaryEntriesResponse], error)
-	// Reports attachment sizes for this user or, for administrators, the instance.
+	// Reads the shared anniversary used only by authenticated workspace members.
+	GetDiarySettings(context.Context, *connect.Request[v1.GetDiarySettingsRequest]) (*connect.Response[v1.DiarySettings], error)
+	// Administrators can set or clear the workspace birthday.
+	UpdateDiarySettings(context.Context, *connect.Request[v1.UpdateDiarySettingsRequest]) (*connect.Response[v1.DiarySettings], error)
+	// Reports the requested attachment totals. Only admins may request disk space.
 	GetStorageUsage(context.Context, *connect.Request[v1.GetStorageUsageRequest]) (*connect.Response[v1.GetStorageUsageResponse], error)
 	// Changes up to 100 of the caller's top-level entries atomically.
 	BatchUpdateDiaryEntries(context.Context, *connect.Request[v1.BatchUpdateDiaryEntriesRequest]) (*connect.Response[v1.BatchUpdateDiaryEntriesResponse], error)
@@ -74,6 +84,18 @@ func NewDiaryServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+DiaryServiceListDiaryEntriesProcedure,
 			connect.WithSchema(diaryServiceMethods.ByName("ListDiaryEntries")),
+			connect.WithClientOptions(opts...),
+		),
+		getDiarySettings: connect.NewClient[v1.GetDiarySettingsRequest, v1.DiarySettings](
+			httpClient,
+			baseURL+DiaryServiceGetDiarySettingsProcedure,
+			connect.WithSchema(diaryServiceMethods.ByName("GetDiarySettings")),
+			connect.WithClientOptions(opts...),
+		),
+		updateDiarySettings: connect.NewClient[v1.UpdateDiarySettingsRequest, v1.DiarySettings](
+			httpClient,
+			baseURL+DiaryServiceUpdateDiarySettingsProcedure,
+			connect.WithSchema(diaryServiceMethods.ByName("UpdateDiarySettings")),
 			connect.WithClientOptions(opts...),
 		),
 		getStorageUsage: connect.NewClient[v1.GetStorageUsageRequest, v1.GetStorageUsageResponse](
@@ -100,6 +122,8 @@ func NewDiaryServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 // diaryServiceClient implements DiaryServiceClient.
 type diaryServiceClient struct {
 	listDiaryEntries        *connect.Client[v1.ListDiaryEntriesRequest, v1.ListDiaryEntriesResponse]
+	getDiarySettings        *connect.Client[v1.GetDiarySettingsRequest, v1.DiarySettings]
+	updateDiarySettings     *connect.Client[v1.UpdateDiarySettingsRequest, v1.DiarySettings]
 	getStorageUsage         *connect.Client[v1.GetStorageUsageRequest, v1.GetStorageUsageResponse]
 	batchUpdateDiaryEntries *connect.Client[v1.BatchUpdateDiaryEntriesRequest, v1.BatchUpdateDiaryEntriesResponse]
 	importMemoArchive       *connect.Client[v1.ImportMemoArchiveRequest, v1.ImportMemoArchiveResponse]
@@ -108,6 +132,16 @@ type diaryServiceClient struct {
 // ListDiaryEntries calls memos.api.v1.DiaryService.ListDiaryEntries.
 func (c *diaryServiceClient) ListDiaryEntries(ctx context.Context, req *connect.Request[v1.ListDiaryEntriesRequest]) (*connect.Response[v1.ListDiaryEntriesResponse], error) {
 	return c.listDiaryEntries.CallUnary(ctx, req)
+}
+
+// GetDiarySettings calls memos.api.v1.DiaryService.GetDiarySettings.
+func (c *diaryServiceClient) GetDiarySettings(ctx context.Context, req *connect.Request[v1.GetDiarySettingsRequest]) (*connect.Response[v1.DiarySettings], error) {
+	return c.getDiarySettings.CallUnary(ctx, req)
+}
+
+// UpdateDiarySettings calls memos.api.v1.DiaryService.UpdateDiarySettings.
+func (c *diaryServiceClient) UpdateDiarySettings(ctx context.Context, req *connect.Request[v1.UpdateDiarySettingsRequest]) (*connect.Response[v1.DiarySettings], error) {
+	return c.updateDiarySettings.CallUnary(ctx, req)
 }
 
 // GetStorageUsage calls memos.api.v1.DiaryService.GetStorageUsage.
@@ -129,7 +163,11 @@ func (c *diaryServiceClient) ImportMemoArchive(ctx context.Context, req *connect
 type DiaryServiceHandler interface {
 	// Lists lightweight journal entries, excluding comments.
 	ListDiaryEntries(context.Context, *connect.Request[v1.ListDiaryEntriesRequest]) (*connect.Response[v1.ListDiaryEntriesResponse], error)
-	// Reports attachment sizes for this user or, for administrators, the instance.
+	// Reads the shared anniversary used only by authenticated workspace members.
+	GetDiarySettings(context.Context, *connect.Request[v1.GetDiarySettingsRequest]) (*connect.Response[v1.DiarySettings], error)
+	// Administrators can set or clear the workspace birthday.
+	UpdateDiarySettings(context.Context, *connect.Request[v1.UpdateDiarySettingsRequest]) (*connect.Response[v1.DiarySettings], error)
+	// Reports the requested attachment totals. Only admins may request disk space.
 	GetStorageUsage(context.Context, *connect.Request[v1.GetStorageUsageRequest]) (*connect.Response[v1.GetStorageUsageResponse], error)
 	// Changes up to 100 of the caller's top-level entries atomically.
 	BatchUpdateDiaryEntries(context.Context, *connect.Request[v1.BatchUpdateDiaryEntriesRequest]) (*connect.Response[v1.BatchUpdateDiaryEntriesResponse], error)
@@ -148,6 +186,18 @@ func NewDiaryServiceHandler(svc DiaryServiceHandler, opts ...connect.HandlerOpti
 		DiaryServiceListDiaryEntriesProcedure,
 		svc.ListDiaryEntries,
 		connect.WithSchema(diaryServiceMethods.ByName("ListDiaryEntries")),
+		connect.WithHandlerOptions(opts...),
+	)
+	diaryServiceGetDiarySettingsHandler := connect.NewUnaryHandler(
+		DiaryServiceGetDiarySettingsProcedure,
+		svc.GetDiarySettings,
+		connect.WithSchema(diaryServiceMethods.ByName("GetDiarySettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	diaryServiceUpdateDiarySettingsHandler := connect.NewUnaryHandler(
+		DiaryServiceUpdateDiarySettingsProcedure,
+		svc.UpdateDiarySettings,
+		connect.WithSchema(diaryServiceMethods.ByName("UpdateDiarySettings")),
 		connect.WithHandlerOptions(opts...),
 	)
 	diaryServiceGetStorageUsageHandler := connect.NewUnaryHandler(
@@ -172,6 +222,10 @@ func NewDiaryServiceHandler(svc DiaryServiceHandler, opts ...connect.HandlerOpti
 		switch r.URL.Path {
 		case DiaryServiceListDiaryEntriesProcedure:
 			diaryServiceListDiaryEntriesHandler.ServeHTTP(w, r)
+		case DiaryServiceGetDiarySettingsProcedure:
+			diaryServiceGetDiarySettingsHandler.ServeHTTP(w, r)
+		case DiaryServiceUpdateDiarySettingsProcedure:
+			diaryServiceUpdateDiarySettingsHandler.ServeHTTP(w, r)
 		case DiaryServiceGetStorageUsageProcedure:
 			diaryServiceGetStorageUsageHandler.ServeHTTP(w, r)
 		case DiaryServiceBatchUpdateDiaryEntriesProcedure:
@@ -189,6 +243,14 @@ type UnimplementedDiaryServiceHandler struct{}
 
 func (UnimplementedDiaryServiceHandler) ListDiaryEntries(context.Context, *connect.Request[v1.ListDiaryEntriesRequest]) (*connect.Response[v1.ListDiaryEntriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.v1.DiaryService.ListDiaryEntries is not implemented"))
+}
+
+func (UnimplementedDiaryServiceHandler) GetDiarySettings(context.Context, *connect.Request[v1.GetDiarySettingsRequest]) (*connect.Response[v1.DiarySettings], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.v1.DiaryService.GetDiarySettings is not implemented"))
+}
+
+func (UnimplementedDiaryServiceHandler) UpdateDiarySettings(context.Context, *connect.Request[v1.UpdateDiarySettingsRequest]) (*connect.Response[v1.DiarySettings], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.v1.DiaryService.UpdateDiarySettings is not implemented"))
 }
 
 func (UnimplementedDiaryServiceHandler) GetStorageUsage(context.Context, *connect.Request[v1.GetStorageUsageRequest]) (*connect.Response[v1.GetStorageUsageResponse], error) {

@@ -43,6 +43,8 @@ message GeneralUserSetting {
   string theme = 3;
   // The default visibility of the memo comments.
   string comment_default_visibility = 4;
+  // Views limited to the caller. All other views use workspace visibility.
+  repeated string personal_views = 100;
 }
 
 message RefreshTokensUserSetting {

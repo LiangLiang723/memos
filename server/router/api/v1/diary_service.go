@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1pb "github.com/usememos/memos/proto/gen/api/v1"
+	storepb "github.com/usememos/memos/proto/gen/store"
 	"github.com/usememos/memos/store"
 )
 
@@ -25,7 +26,7 @@ func (s *APIV1Service) diaryUser(ctx context.Context) (*store.User, error) {
 	return user, nil
 }
 
-// ListDiaryEntries returns compact previews for the caller's own top-level entries.
+// ListDiaryEntries returns compact previews for visible top-level entries.
 func (s *APIV1Service) ListDiaryEntries(ctx context.Context, req *v1pb.ListDiaryEntriesRequest) (*v1pb.ListDiaryEntriesResponse, error) {
 	user, err := s.diaryUser(ctx)
 	if err != nil {
@@ -38,7 +39,7 @@ func (s *APIV1Service) ListDiaryEntries(ctx context.Context, req *v1pb.ListDiary
 	if limit < 1 || limit > 500 {
 		return nil, status.Errorf(codes.InvalidArgument, "page size must be between 1 and 500")
 	}
-	q := store.DiaryQuery{Author: user.ID, Status: store.Normal, ByUpdate: req.ByUpdate, Limit: limit + 1}
+	q := store.DiaryQuery{Viewer: user.ID, Workspace: req.Workspace, Status: store.Normal, ByUpdate: req.ByUpdate, Limit: limit + 1}
 	if req.Archived {
 		q.Status = store.Archived
 	}
@@ -82,6 +83,7 @@ func (s *APIV1Service) ListDiaryEntries(ctx context.Context, req *v1pb.ListDiary
 	}
 	for _, m := range entries {
 		item := &v1pb.DiaryEntry{Name: MemoNamePrefix + m.UID, CreateTime: timestamppb.New(time.Unix(m.Created, 0)), UpdateTime: timestamppb.New(time.Unix(m.Updated, 0)),
+			Creator: UserNamePrefix + strconv.Itoa(int(m.CreatorID)), CreatorDisplayName: m.CreatorDisplayName,
 			Excerpt: m.Excerpt, Tags: m.Tags, Place: m.Place, Hidden: m.Hidden}
 		for _, f := range m.Media {
 			item.Media = append(item.Media, &v1pb.DiaryMedia{Name: AttachmentNamePrefix + f.UID, Filename: f.Filename, Type: f.Type})
@@ -91,25 +93,73 @@ func (s *APIV1Service) ListDiaryEntries(ctx context.Context, req *v1pb.ListDiary
 	return res, nil
 }
 
+// GetDiarySettings returns the shared birthday only to active workspace members.
+func (s *APIV1Service) GetDiarySettings(ctx context.Context, _ *v1pb.GetDiarySettingsRequest) (*v1pb.DiarySettings, error) {
+	if _, err := s.diaryUser(ctx); err != nil {
+		return nil, err
+	}
+	setting, err := s.Store.GetInstanceSetting(ctx, &store.FindInstanceSetting{Name: storepb.InstanceSettingKey_DIARY.String()})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "cannot read diary settings")
+	}
+	return &v1pb.DiarySettings{Birthday: setting.GetDiarySetting().GetBirthday()}, nil
+}
+
+// UpdateDiarySettings saves an explicit administrator choice without copying personal dates.
+func (s *APIV1Service) UpdateDiarySettings(ctx context.Context, req *v1pb.UpdateDiarySettingsRequest) (*v1pb.DiarySettings, error) {
+	user, err := s.diaryUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !isSuperUser(user) {
+		return nil, status.Errorf(codes.PermissionDenied, "administrator required")
+	}
+	if req.Birthday == nil {
+		return nil, status.Errorf(codes.InvalidArgument, "missing birthday")
+	}
+	date := req.GetBirthday()
+	if date != "" {
+		// Compare calendar days, allowing for a client in UTC+14.
+		parsed, err := time.Parse(time.DateOnly, date)
+		if err != nil || parsed.Year() < 1000 || date > time.Now().UTC().Add(14*time.Hour).Format(time.DateOnly) {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid birthday")
+		}
+	}
+	_, err = s.Store.UpsertInstanceSetting(ctx, &storepb.InstanceSetting{
+		Key:   storepb.InstanceSettingKey_DIARY,
+		Value: &storepb.InstanceSetting_DiarySetting{DiarySetting: &storepb.InstanceDiarySetting{Birthday: date}},
+	})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "cannot save diary settings")
+	}
+	return &v1pb.DiarySettings{Birthday: date}, nil
+}
+
 // GetStorageUsage exposes disk capacity only to an administrator.
 func (s *APIV1Service) GetStorageUsage(ctx context.Context, req *v1pb.GetStorageUsageRequest) (*v1pb.GetStorageUsageResponse, error) {
 	user, err := s.diaryUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	author := &user.ID
+	if req.Workspace && req.Instance {
+		return nil, status.Errorf(codes.InvalidArgument, "choose a single storage scope")
+	}
+	viewer := &user.ID
+	if req.Workspace && isSuperUser(user) {
+		viewer = nil
+	}
 	res := &v1pb.GetStorageUsageResponse{}
 	if req.Instance {
 		if user.Role != store.RoleAdmin {
 			return nil, status.Errorf(codes.PermissionDenied, "administrator required")
 		}
-		author = nil
+		viewer = nil
 		if avail, capacity, ok := dataVolumeSpace(s.Profile.Data); ok {
 			res.AvailableBytes = &avail
 			res.CapacityBytes = &capacity
 		}
 	}
-	stats, err := s.Store.GetAttachmentUsage(ctx, author)
+	stats, err := s.Store.GetAttachmentUsage(ctx, viewer, req.Workspace)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "unable to read attachment usage")
 	}

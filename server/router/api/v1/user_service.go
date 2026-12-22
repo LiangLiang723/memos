@@ -444,22 +444,20 @@ func (s *APIV1Service) UpdateUserSetting(ctx context.Context, request *v1pb.Upda
 		return nil, status.Errorf(codes.InvalidArgument, "setting type %s should not be updated via UpdateUserSetting", storeKey.String())
 	}
 
-	existingUserSetting, _ := s.Store.GetUserSetting(ctx, &store.FindUserSetting{
+	existingUserSetting, err := s.Store.GetUserSetting(ctx, &store.FindUserSetting{
 		UserID: &userID,
 		Key:    storeKey,
 	})
-
-	generalSetting := &storepb.GeneralUserSetting{}
-	if existingUserSetting != nil {
-		// Start with existing general setting values
-		generalSetting = existingUserSetting.GetGeneral()
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to read existing preferences")
+	}
+	if request.Setting.GetGeneralSetting() == nil {
+		return nil, status.Errorf(codes.InvalidArgument, "missing general settings")
 	}
 
-	updatedGeneral := &v1pb.UserSetting_GeneralSetting{
-		MemoVisibility:           generalSetting.GetMemoVisibility(),
-		Locale:                   generalSetting.GetLocale(),
-		Theme:                    generalSetting.GetTheme(),
-		CommentDefaultVisibility: generalSetting.GetCommentDefaultVisibility(),
+	updatedGeneral := convertUserSettingFromStore(existingUserSetting, userID, storeKey).GetGeneralSetting()
+	if updatedGeneral == nil {
+		return nil, status.Errorf(codes.Internal, "could not load general settings")
 	}
 
 	// Apply updates for fields specified in the update mask
@@ -472,6 +470,20 @@ func (s *APIV1Service) UpdateUserSetting(ctx context.Context, request *v1pb.Upda
 			updatedGeneral.Theme = incomingGeneral.Theme
 		case "locale":
 			updatedGeneral.Locale = incomingGeneral.Locale
+		case "personal_views":
+			seen := map[string]bool{}
+			for _, view := range incomingGeneral.PersonalViews {
+				switch view {
+				case "attachments", "map", "calendar", "memories":
+				default:
+					return nil, status.Errorf(codes.InvalidArgument, "unsupported data view")
+				}
+				if seen[view] {
+					return nil, status.Errorf(codes.InvalidArgument, "duplicate data view")
+				}
+				seen[view] = true
+			}
+			updatedGeneral.PersonalViews = incomingGeneral.PersonalViews
 		case "comment_default_visibility":
 			updatedGeneral.CommentDefaultVisibility = incomingGeneral.CommentDefaultVisibility
 		default:
@@ -1099,6 +1111,7 @@ func convertUserSettingFromStore(storeSetting *storepb.UserSetting, userID int32
 					MemoVisibility:           general.MemoVisibility,
 					Theme:                    general.Theme,
 					CommentDefaultVisibility: general.CommentDefaultVisibility,
+					PersonalViews:            general.PersonalViews,
 				},
 			}
 		} else {
@@ -1148,6 +1161,7 @@ func convertUserSettingToStore(apiSetting *v1pb.UserSetting, userID int32, key s
 					MemoVisibility:           general.MemoVisibility,
 					Theme:                    general.Theme,
 					CommentDefaultVisibility: general.CommentDefaultVisibility,
+					PersonalViews:            general.PersonalViews,
 				},
 			}
 		} else {
