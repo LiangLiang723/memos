@@ -107,12 +107,15 @@ const MemoRelatedSettings = () => {
           {memoRelatedSetting.reactions.map((reactionType) => (
             <Badge key={reactionType} variant="outline" className="flex items-center gap-1.5 h-8 px-3">
               {reactionType}
-              <span
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={t("common.remove") + " " + reactionType}
                 className="cursor-pointer text-muted-foreground hover:text-destructive"
                 onClick={() => updatePartialSetting({ reactions: memoRelatedSetting.reactions.filter((r) => r !== reactionType) })}
               >
                 <X className="w-3.5 h-3.5" />
-              </span>
+              </Button>
             </Badge>
           ))}
           <div className="flex items-center gap-1.5">

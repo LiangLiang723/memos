@@ -1,5 +1,6 @@
 import { HashIcon, MoreVerticalIcon, TagsIcon } from "lucide-react";
 import useLocalStorage from "react-use/lib/useLocalStorage";
+import { Action, Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { type MemoFilter, useMemoFilterContext } from "@/contexts/MemoFilterContext";
 import { cn } from "@/lib/utils";
@@ -42,8 +43,10 @@ const TagsSection = (props: Props) => {
         <span>{t("common.tags")}</span>
         {tags.length > 0 && (
           <Popover>
-            <PopoverTrigger>
-              <MoreVerticalIcon className="w-4 h-auto shrink-0 text-muted-foreground cursor-pointer hover:text-foreground" />
+            <PopoverTrigger asChild>
+              <Button type="button" variant="ghost" size="icon-xs" aria-label={t("common.more")}>
+                <MoreVerticalIcon />
+              </Button>
             </PopoverTrigger>
             <PopoverContent align="end" alignOffset={-12}>
               <div className="w-auto flex flex-row justify-between items-center gap-2 p-1">
@@ -66,7 +69,8 @@ const TagsSection = (props: Props) => {
             {tags.map(([tag, amount]) => {
               const isActive = getFiltersByFactor("tagSearch").some((filter: MemoFilter) => filter.value === tag);
               return (
-                <div
+                <Action
+                  aria-pressed={isActive}
                   key={tag}
                   className={cn(
                     "shrink-0 w-auto  text-sm rounded-md leading-6 flex flex-row justify-start items-center select-none cursor-pointer transition-colors",
@@ -80,7 +84,7 @@ const TagsSection = (props: Props) => {
                     <span className={cn("whitespace-nowrap", isActive ? "font-medium" : "")}>{tag}</span>
                     {amount > 1 && <span className="opacity-60 shrink-0">({amount})</span>}
                   </div>
-                </div>
+                </Action>
               );
             })}
           </div>

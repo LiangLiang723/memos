@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import getCaretCoordinates from "textarea-caret";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { EDITOR_HEIGHT } from "../constants";
 import type { EditorProps } from "../types";
@@ -195,9 +196,9 @@ const Editor = forwardRef(function Editor(props: EditorProps, ref: React.Forward
         className,
       )}
     >
-      <textarea
+      <Textarea
+        variant="editor"
         className={cn(
-          "w-full text-base resize-none overflow-x-hidden overflow-y-auto bg-transparent outline-none placeholder:opacity-70 whitespace-pre-wrap wrap-break-word",
           // Focus mode: flex-1 h-0 to grow within flex container; Normal: h-full to fill wrapper
           isFocusMode ? "flex-1 h-0" : "h-full",
         )}
@@ -208,7 +209,7 @@ const Editor = forwardRef(function Editor(props: EditorProps, ref: React.Forward
         onInput={handleEditorInput}
         onCompositionStart={onCompositionStart}
         onCompositionEnd={onCompositionEnd}
-      ></textarea>
+      ></Textarea>
       <TagSuggestions editorRef={editorRef} editorActions={ref} />
       <SlashCommands editorRef={editorRef} editorActions={ref} commands={editorCommands} />
     </div>

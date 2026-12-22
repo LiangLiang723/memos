@@ -1,9 +1,9 @@
 import { ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon, ImageOffIcon, PlayIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
+import { Action, Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { getAttachmentThumbnailUrl } from "@/utils/attachment";
 import { useTranslate } from "@/utils/i18n";
 import { Age } from "./MemoryFeed";
@@ -15,8 +15,8 @@ function Tile({ frame }: { frame: Frame }) {
   return (
     <>
       {isVideo(file) ? (
-        <div className="flex size-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-emerald-950 via-teal-900 to-slate-800 px-2 text-white">
-          <PlayIcon className="size-7 rounded-full bg-white/20 p-1.5 sm:size-10 sm:p-2.5" />
+        <div className="flex size-full flex-col items-center justify-center gap-2 bg-secondary px-2 text-secondary-foreground">
+          <PlayIcon className="size-7 rounded-full bg-card/50 p-1.5 sm:size-10 sm:p-2.5" />
           <span className="hidden w-full truncate px-3 text-xs opacity-90 sm:block">{file.filename}</span>
         </div>
       ) : failed ? (
@@ -55,23 +55,20 @@ export function Album({ entries, birthday }: { entries: Memory[]; birthday: stri
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-1.5">
-        {(["all", "image", "video"] as const).map((key) => (
-          <button
-            type="button"
-            key={key}
-            aria-pressed={key === kind}
-            onClick={() => {
-              setKind(key);
-              setLimit(60);
-            }}
-            className={cn(
-              "rounded-full border px-3 py-1 text-xs font-medium",
-              key === kind ? "border-primary/25 bg-primary/10 text-foreground" : "border-transparent text-muted-foreground hover:bg-muted",
-            )}
-          >
-            {key === "all" ? t("common.all") : t(`usage.${key}`)}
-          </button>
-        ))}
+        <SegmentedControl<typeof kind>
+          label={t("memory.album")}
+          size="sm"
+          value={kind}
+          onChange={(next) => {
+            setKind(next);
+            setLimit(60);
+          }}
+          options={[
+            { value: "all", label: t("common.all") },
+            { value: "image", label: t("usage.image") },
+            { value: "video", label: t("usage.video") },
+          ]}
+        />
         <span className="ml-auto text-xs text-muted-foreground">{t("memory.mediaCount", { count: filtered.length })}</span>
       </div>
       {byMonth(filtered.slice(0, limit), (item) => item.entry.date).map(([month, items]) => (
@@ -79,7 +76,7 @@ export function Album({ entries, birthday }: { entries: Memory[]; birthday: stri
           <h3 className="text-sm font-semibold tabular-nums">{month}</h3>
           <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 sm:gap-2 lg:grid-cols-5">
             {items.map((item) => (
-              <button
+              <Action
                 key={item.file.name}
                 type="button"
                 aria-label={item.file.filename}
@@ -87,7 +84,7 @@ export function Album({ entries, birthday }: { entries: Memory[]; birthday: stri
                 className="group relative aspect-square overflow-hidden rounded-xl bg-muted outline-offset-2"
               >
                 <Tile frame={item} />
-              </button>
+              </Action>
             ))}
           </div>
         </section>
@@ -115,6 +112,7 @@ export function Album({ entries, birthday }: { entries: Memory[]; birthday: stri
           >
             <DialogTitle className="flex flex-wrap items-center gap-2 pr-6">
               {current.entry.date}
+              <span className="truncate text-sm text-muted-foreground">{current.entry.creatorDisplayName}</span>
               <Age birthday={birthday} date={current.entry.date} />
             </DialogTitle>
             <DialogDescription className="truncate">{current.file.filename}</DialogDescription>

@@ -4,6 +4,7 @@ import { countBy } from "lodash-es";
 import { useMemo } from "react";
 import type { MemoExplorerContext } from "@/components/MemoExplorer";
 import useCurrentUser from "@/hooks/useCurrentUser";
+import { useMapMemos, useWorkspaceMapFilters } from "@/hooks/useMapMemos";
 import { useMemos } from "@/hooks/useMemoQueries";
 import { useUserStats } from "@/hooks/useUserQueries";
 import type { StatisticsData } from "@/types/statistics";
@@ -25,63 +26,31 @@ export const useFilteredMemoStats = (options: UseFilteredMemoStatsOptions = {}):
   const { userName, context } = options;
   const currentUser = useCurrentUser();
 
-  // home/profile: use backend per-user stats (full tag set, not page-limited)
   const { data: userStats, isLoading: isLoadingUserStats } = useUserStats(userName);
-
-  // explore: fetch memos with visibility filter to exclude private content.
-  // ListMemos AND's the request filter with the server's auth filter, so private
-  // memos are always excluded regardless of backend version.
-  // other contexts: fetch with default params for the fallback memo-based path.
+  const mapFilters = useWorkspaceMapFilters();
+  // Share the marker query. Tags and statistics reflect only matching geotagged notes.
+  const { data: mapData, isLoading: isLoadingMap } = useMapMemos(mapFilters, context === "map" && !!currentUser);
   const exploreVisibilityFilter = currentUser != null ? 'visibility in ["PUBLIC", "PROTECTED"]' : 'visibility in ["PUBLIC"]';
   const memoQueryParams = context === "explore" ? { filter: exploreVisibilityFilter, pageSize: 1000 } : {};
-  const { data: memosResponse, isLoading: isLoadingMemos } = useMemos(memoQueryParams);
+  const { data: memosResponse, isLoading: isLoadingMemos } = useMemos(memoQueryParams, {
+    enabled: context !== "map" && context !== "profile" && !userName,
+  });
 
   const data = useMemo(() => {
-    const loading = isLoadingUserStats || isLoadingMemos;
-    let activityStats: Record<string, number> = {};
-    let tagCount: Record<string, number> = {};
-
-    if (context === "explore") {
-      // Tags and activity stats from visibility-filtered memos (no private content).
-      for (const memo of memosResponse?.memos ?? []) {
-        for (const tag of memo.tags ?? []) {
-          tagCount[tag] = (tagCount[tag] ?? 0) + 1;
-        }
-      }
-      const displayDates = (memosResponse?.memos ?? [])
-        .map((memo) => (memo.displayTime ? timestampDate(memo.displayTime) : undefined))
-        .filter((date): date is Date => date !== undefined)
-        .map(toDateString);
-      activityStats = countBy(displayDates);
-    } else if (userName && userStats) {
-      // home/profile: use backend per-user stats
-      if (userStats.memoDisplayTimestamps && userStats.memoDisplayTimestamps.length > 0) {
-        activityStats = countBy(
-          userStats.memoDisplayTimestamps
-            .map((ts) => (ts ? timestampDate(ts) : undefined))
-            .filter((date): date is Date => date !== undefined)
-            .map(toDateString),
-        );
-      }
-      if (userStats.tagCount) {
-        tagCount = userStats.tagCount;
-      }
-    } else if (memosResponse?.memos) {
-      // archived/fallback: compute from cached memos
-      const displayDates = memosResponse.memos
-        .map((memo) => (memo.displayTime ? timestampDate(memo.displayTime) : undefined))
-        .filter((date): date is Date => date !== undefined)
-        .map(toDateString);
-      activityStats = countBy(displayDates);
-      for (const memo of memosResponse.memos) {
-        for (const tag of memo.tags ?? []) {
-          tagCount[tag] = (tagCount[tag] || 0) + 1;
-        }
-      }
+    const loading = isLoadingUserStats || isLoadingMemos || isLoadingMap;
+    if (userName || context === "profile") {
+      const dates = userStats?.memoDisplayTimestamps.map((ts) => toDateString(timestampDate(ts))) ?? [];
+      return { statistics: { activityStats: countBy(dates) }, tags: userStats?.tagCount ?? {}, loading };
     }
-
-    return { statistics: { activityStats }, tags: tagCount, loading };
-  }, [context, userName, userStats, memosResponse, isLoadingUserStats, isLoadingMemos]);
+    const memos = context === "map" ? mapData?.pages.flatMap((page) => page.memos) : memosResponse?.memos;
+    const dates: string[] = [];
+    const tags: Record<string, number> = Object.create(null);
+    for (const memo of memos ?? []) {
+      if (memo.displayTime) dates.push(toDateString(timestampDate(memo.displayTime)));
+      for (const tag of memo.tags) tags[tag] = (tags[tag] ?? 0) + 1;
+    }
+    return { statistics: { activityStats: countBy(dates) }, tags, loading };
+  }, [context, userName, userStats, memosResponse, mapData, isLoadingUserStats, isLoadingMemos, isLoadingMap]);
 
   return data;
 };

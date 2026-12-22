@@ -1,21 +1,21 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { ExternalLinkIcon, PaperclipIcon, SearchIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "react-hot-toast";
+import { ExternalLinkIcon, PaperclipIcon } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import AttachmentIcon from "@/components/AttachmentIcon";
 import Empty from "@/components/Empty";
 import MobileHeader from "@/components/MobileHeader";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/input";
 import { attachmentServiceClient } from "@/connect";
 import { extractUserIdFromName } from "@/helpers/resource-names";
 import useCurrentUser from "@/hooks/useCurrentUser";
-import useLoading from "@/hooks/useLoading";
 import useMediaQuery from "@/hooks/useMediaQuery";
+import { useViewScope } from "@/hooks/useViewScope";
 import i18n from "@/i18n";
-import { handleError } from "@/lib/error";
+
 import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 import { useTranslate } from "@/utils/i18n";
 
@@ -50,8 +50,6 @@ interface AttachmentItemProps {
   attachment: Attachment;
 }
 
-type AttachmentScope = "workspace" | "mine";
-
 const AttachmentItem = ({ attachment }: AttachmentItemProps) => (
   <div className="w-full h-auto flex flex-col justify-start items-start">
     <div className="w-full h-0 pb-[100%] relative overflow-hidden rounded-lg border border-border/50 bg-muted/40 shadow-sm cursor-pointer transition-all duration-200 hover:border-accent/50 hover:shadow-md hover:-translate-y-0.5">
@@ -74,28 +72,20 @@ const Attachments = () => {
   const t = useTranslate();
   const md = useMediaQuery("md");
   const currentUser = useCurrentUser();
-  const loadingState = useLoading();
-
   const [searchQuery, setSearchQuery] = useState("");
-  const [scope, setScope] = useState<AttachmentScope>("workspace");
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [nextPageToken, setNextPageToken] = useState("");
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-
-  const currentUserId = useMemo(() => {
-    if (!currentUser?.name) {
-      return undefined;
-    }
-    const id = Number(extractUserIdFromName(currentUser.name));
-    return Number.isNaN(id) ? undefined : id;
-  }, [currentUser?.name]);
-
-  const scopeFilter = useMemo(() => {
-    if (scope !== "mine" || currentUserId === undefined) {
-      return "";
-    }
-    return `creator_id == ${currentUserId}`;
-  }, [scope, currentUserId]);
+  const scope = useViewScope("attachments");
+  const filter = scope === "mine" && currentUser ? "creator_id == " + extractUserIdFromName(currentUser.name) : "";
+  const { data, isLoading, isError, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
+    queryKey: ["attachments", currentUser?.name, scope],
+    enabled: !!currentUser,
+    initialPageParam: "",
+    queryFn: ({ pageParam, signal }) =>
+      attachmentServiceClient.listAttachments({ filter, pageToken: pageParam, pageSize: PAGE_SIZE }, { signal }),
+    getNextPageParam: (page) => page.nextPageToken || undefined,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const attachments = useMemo(() => data?.pages.flatMap((page) => page.attachments) ?? [], [data]);
 
   // Memoized computed values
   const filteredAttachments = useMemo(() => filterAttachments(attachments, searchQuery), [attachments, searchQuery]);
@@ -103,63 +93,6 @@ const Attachments = () => {
   const usedAttachments = useMemo(() => filteredAttachments.filter((attachment) => attachment.memo), [filteredAttachments]);
 
   const groupedAttachments = useMemo(() => groupAttachmentsByDate(usedAttachments), [usedAttachments]);
-
-  const buildListRequest = useCallback(
-    (pageToken = "") => ({
-      pageSize: PAGE_SIZE,
-      pageToken,
-      filter: scopeFilter,
-    }),
-    [scopeFilter],
-  );
-
-  // Fetch initial attachments
-  useEffect(() => {
-    const fetchInitialAttachments = async () => {
-      try {
-        loadingState.setLoading();
-        const { attachments: fetchedAttachments, nextPageToken } = await attachmentServiceClient.listAttachments(buildListRequest());
-        setAttachments(fetchedAttachments);
-        setNextPageToken(nextPageToken ?? "");
-        loadingState.setFinish();
-      } catch (error) {
-        handleError(error, toast.error, {
-          context: "Failed to fetch attachments",
-          fallbackMessage: "Failed to load attachments. Please try again.",
-          onError: () => loadingState.setError(),
-        });
-      }
-    };
-
-    fetchInitialAttachments();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buildListRequest]);
-
-  // Load more attachments with pagination
-  const handleLoadMore = useCallback(async () => {
-    if (!nextPageToken || isLoadingMore) return;
-
-    setIsLoadingMore(true);
-    try {
-      const { attachments: fetchedAttachments, nextPageToken: newPageToken } = await attachmentServiceClient.listAttachments({
-        ...buildListRequest(nextPageToken),
-      });
-      setAttachments((prev) => [...prev, ...fetchedAttachments]);
-      setNextPageToken(newPageToken ?? "");
-    } catch (error) {
-      handleError(error, toast.error, {
-        context: "Failed to load more attachments",
-        fallbackMessage: "Failed to load more attachments. Please try again.",
-      });
-    } finally {
-      setIsLoadingMore(false);
-    }
-  }, [buildListRequest, nextPageToken, isLoadingMore]);
-
-  // Handle search input change
-  const handleSearchChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value);
-  }, []);
 
   return (
     <section className="@container w-full max-w-5xl min-h-full flex flex-col justify-start items-center sm:pt-3 md:pt-6 pb-8">
@@ -171,41 +104,21 @@ const Attachments = () => {
               <PaperclipIcon className="w-6 h-auto mr-1 opacity-80" />
               <span className="text-lg">{t("common.attachments")}</span>
             </p>
-            <div>
-              <div className="flex flex-row items-center gap-2">
-                <div className="inline-flex rounded-md border border-border p-1">
-                  <Button
-                    variant={scope === "workspace" ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-7 px-2"
-                    onClick={() => setScope("workspace")}
-                  >
-                    {t("common.all")}
-                  </Button>
-                  <Button
-                    variant={scope === "mine" ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-7 px-2"
-                    onClick={() => setScope("mine")}
-                  >
-                    {t("common.yourself")}
-                  </Button>
-                </div>
-                <div className="relative max-w-32">
-                  <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input className="pl-9" placeholder={t("common.search")} value={searchQuery} onChange={handleSearchChange} />
-                </div>
-              </div>
-            </div>
+            <SearchInput
+              value={searchQuery}
+              placeholder={t("common.search")}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="max-w-44"
+            />
           </div>
           <div className="w-full flex flex-col justify-start items-start mt-4 mb-6">
-            {loadingState.isLoading ? (
+            {isLoading ? (
               <div className="w-full h-32 flex flex-col justify-center items-center">
                 <p className="w-full text-center text-base my-6 mt-8">{t("resource.fetching-data")}</p>
               </div>
             ) : (
               <>
-                {filteredAttachments.length === 0 ? (
+                {usedAttachments.length === 0 ? (
                   <div className="w-full mt-8 mb-8 flex flex-col justify-center items-center italic">
                     <Empty />
                     <p className="mt-4 text-muted-foreground">{t("message.no-data")}</p>
@@ -231,14 +144,18 @@ const Attachments = () => {
                         );
                       })}
                     </div>
-                    {nextPageToken && (
-                      <div className="w-full flex flex-row justify-center items-center mt-4">
-                        <Button variant="outline" size="sm" onClick={handleLoadMore} disabled={isLoadingMore}>
-                          {isLoadingMore ? t("resource.fetching-data") : t("memo.load-more")}
-                        </Button>
-                      </div>
-                    )}
                   </>
+                )}
+                {isError ? (
+                  <Button variant="ghost" onClick={() => refetch()}>
+                    {t("calendarView.retry")}
+                  </Button>
+                ) : (
+                  hasNextPage && (
+                    <Button className="mt-4" variant="outline" size="sm" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+                      {isFetchingNextPage ? t("resource.fetching-data") : t("memo.load-more")}
+                    </Button>
+                  )
                 )}
               </>
             )}

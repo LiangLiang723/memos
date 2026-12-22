@@ -17,25 +17,27 @@ export const memoKeys = {
   comments: (name: string) => [...memoKeys.threads(), name] as const,
 };
 
-export function useMemos(request: Partial<ListMemosRequest> = {}) {
+export function useMemos(request: Partial<ListMemosRequest> = {}, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: memoKeys.list(request),
-    queryFn: async () => {
-      const response = await memoServiceClient.listMemos(create(ListMemosRequestSchema, request as Record<string, unknown>));
+    enabled: options?.enabled,
+    queryFn: async ({ signal }) => {
+      const response = await memoServiceClient.listMemos(create(ListMemosRequestSchema, request as Record<string, unknown>), { signal });
       return response;
     },
   });
 }
 
-export function useInfiniteMemos(request: Partial<ListMemosRequest> = {}, options?: { enabled?: boolean }) {
+export function useInfiniteMemos(request: Partial<ListMemosRequest> = {}, options?: { enabled?: boolean; viewer?: string }) {
   return useInfiniteQuery({
-    queryKey: memoKeys.list(request),
-    queryFn: async ({ pageParam }) => {
+    queryKey: [...memoKeys.list(request), "infinite", options?.viewer],
+    queryFn: async ({ pageParam, signal }) => {
       const response = await memoServiceClient.listMemos(
         create(ListMemosRequestSchema, {
           ...request,
           pageToken: pageParam || "",
         } as Record<string, unknown>),
+        { signal },
       );
       return response;
     },

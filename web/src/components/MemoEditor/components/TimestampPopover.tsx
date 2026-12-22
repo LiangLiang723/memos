@@ -1,5 +1,7 @@
 import * as exifr from "exifr";
 import { type FC, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { getAttachmentUrl } from "@/utils/attachment";
 import { useTranslate } from "@/utils/i18n";
@@ -11,16 +13,6 @@ function pad(value: number): string {
 
 function formatDisplayDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
-
-function formatDateTimeLocal(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
-
-function parseDateTimeLocal(value: string): Date | undefined {
-  if (!value) return undefined;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
 function parseExifDate(value: unknown): Date | undefined {
@@ -52,40 +44,15 @@ const TimestampInput: FC<{
   date: Date | undefined;
   onChange: (date: Date) => void;
 }> = ({ label, date, onChange }) => {
-  const initialValue = useRef(date ? formatDateTimeLocal(date) : "");
-  const [value, setValue] = useState(initialValue.current);
-  const [invalid, setInvalid] = useState(false);
-
-  useEffect(() => {
-    const next = date ? formatDateTimeLocal(date) : "";
-    setValue(next);
-    setInvalid(false);
-  }, [date]);
-
+  const initial = useRef(date?.getTime());
+  if (!date) return null;
   return (
-    <div className="space-y-1">
-      <label className="text-xs font-medium text-muted-foreground">
+    <div className="space-y-1.5">
+      <div className="text-xs font-medium text-muted-foreground">
         {label}
-        {value !== initialValue.current && <span className="text-primary ml-0.5">*</span>}
-      </label>
-      <input
-        type="datetime-local"
-        step={1}
-        className="block w-full rounded-md border border-border bg-background px-2 py-1 text-sm data-[invalid=true]:border-destructive"
-        data-invalid={invalid}
-        value={value}
-        onChange={(e) => {
-          const nextValue = e.target.value;
-          setValue(nextValue);
-          const parsed = parseDateTimeLocal(nextValue);
-          if (parsed) {
-            setInvalid(false);
-            onChange(parsed);
-          } else {
-            setInvalid(true);
-          }
-        }}
-      />
+        {date.getTime() !== initial.current && <span className="text-primary ml-0.5">*</span>}
+      </div>
+      <DateTimePicker label={label} value={date} onChange={onChange} />
     </div>
   );
 };
@@ -165,14 +132,16 @@ export const TimestampPopover: FC = () => {
     <div className="w-auto inline-flex items-center gap-2">
       <Popover>
         <PopoverTrigger asChild>
-          <button
+          <Button
+            size="xs"
+            variant="ghost"
             type="button"
             className="w-auto text-sm text-muted-foreground text-left hover:text-foreground transition-colors cursor-pointer"
           >
             {formatDisplayDate(effectiveCreateTime)}
-          </button>
+          </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-2 pt-1 space-y-1">
+        <PopoverContent align="start" collisionPadding={10} className="w-[min(25rem,calc(100vw-1.5rem))] space-y-3 p-3">
           <TimestampInput
             label={t("common.created-at")}
             date={createTime}
@@ -180,21 +149,23 @@ export const TimestampPopover: FC = () => {
           />
           <TimestampInput
             label={t("common.last-updated-at")}
-            date={updateTime}
+            date={updateTime ?? effectiveCreateTime}
             onChange={(d) => dispatch(actions.setTimestamps({ updateTime: d }))}
           />
         </PopoverContent>
       </Popover>
 
       {firstImageShotTime && (
-        <button
+        <Button
+          size="xs"
+          variant="link"
           type="button"
           className="text-xs text-primary hover:underline cursor-pointer"
           onClick={() => dispatch(actions.setTimestamps({ createTime: firstImageShotTime }))}
           title={formatDisplayDate(firstImageShotTime)}
         >
           {t("editor.use-first-photo-shot-time")}
-        </button>
+        </Button>
       )}
     </div>
   );

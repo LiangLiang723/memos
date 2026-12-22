@@ -1,17 +1,22 @@
 import * as React from "react";
+import { fieldStyles } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
-  return (
-    <textarea
-      data-slot="textarea"
-      className={cn(
-        "border-border placeholder:text-muted-foreground flex field-sizing-content min-h-20 w-full rounded-md border bg-input px-3 py-2 text-base shadow-sm focus:shadow-md transition-all duration-200 transition-[color,border-color,box-shadow] disabled:cursor-not-allowed disabled:opacity-50 focus:border-primary/70 focus:outline-none md:text-sm",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-export { Textarea };
+export const Textarea = React.forwardRef<
+  HTMLTextAreaElement,
+  React.ComponentPropsWithoutRef<"textarea"> & { variant?: "default" | "editor" }
+>(({ className, variant = "default", ...props }, ref) => (
+  <textarea
+    data-slot="textarea"
+    ref={ref}
+    className={cn(
+      "w-full",
+      variant === "editor"
+        ? "text-base resize-none overflow-x-hidden overflow-y-auto bg-transparent outline-none placeholder:opacity-70 whitespace-pre-wrap wrap-break-word"
+        : cn(fieldStyles, "flex field-sizing-content min-h-20 px-3 py-2"),
+      className,
+    )}
+    {...props}
+  />
+));
+Textarea.displayName = "Textarea";

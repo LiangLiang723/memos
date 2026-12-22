@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { FieldMaskSchema } from "@bufbuild/protobuf/wkt";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { shortcutServiceClient, userServiceClient } from "@/connect";
+import { useAuth } from "@/contexts/AuthContext";
 import { buildUserSettingName } from "@/helpers/resource-names";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import { User, UserSetting, UserSetting_GeneralSetting, UserSetting_Key, UserSettingSchema } from "@/types/proto/api/v1/user_service_pb";
@@ -186,9 +187,11 @@ export function useListUsers() {
 
 // Hook to update user general setting (convenience wrapper)
 export function useUpdateUserGeneralSetting(currentUserName?: string) {
+  const { applyGeneralSetting } = useAuth();
   const queryClient = useQueryClient();
 
   return useMutation({
+    scope: { id: "preferences-" + currentUserName },
     mutationFn: async ({ generalSetting, updateMask }: { generalSetting: Partial<UserSetting_GeneralSetting>; updateMask: string[] }) => {
       if (!currentUserName) {
         throw new Error("No current user");
@@ -209,7 +212,8 @@ export function useUpdateUserGeneralSetting(currentUserName?: string) {
       });
       return updatedSetting;
     },
-    onSuccess: () => {
+    onSuccess: (setting) => {
+      if (currentUserName && setting.value.case === "generalSetting") applyGeneralSetting(currentUserName, setting.value.value);
       queryClient.invalidateQueries({ queryKey: [...userKeys.all, "settings"] });
     },
   });

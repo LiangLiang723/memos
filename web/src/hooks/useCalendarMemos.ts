@@ -7,14 +7,17 @@ import { extractUserIdFromName } from "@/helpers/resource-names";
 import type { DiaryEntry } from "@/types/proto/api/v1/diary_service_pb";
 import type { Memo } from "@/types/proto/api/v1/memo_service_pb";
 import { memoKeys } from "./useMemoQueries";
+import { useViewScope } from "./useViewScope";
 
 // Local calendar boundaries are computed separately so DST changes are respected.
-export function useDiaryEntries(creator?: string, month?: string, byUpdate = false, archived = false) {
+export function useDiaryEntries(view: "calendar" | "memories", viewer?: string, month?: string, byUpdate = false, archived = false) {
+  const scope = useViewScope(view);
+  const workspace = scope === "workspace" && !archived;
   const from = month ? dayjs(month).startOf("month") : undefined;
   const to = from?.add(1, "month").startOf("month");
   return useQuery({
-    queryKey: [...memoKeys.lists(), "diary", creator, from?.unix(), to?.unix(), byUpdate, archived],
-    enabled: !!creator,
+    queryKey: [...memoKeys.lists(), "diary", viewer, workspace, from?.unix(), to?.unix(), byUpdate, archived],
+    enabled: !!viewer,
     queryFn: async ({ signal }) => {
       const items = new Map<string, DiaryEntry>();
       let pageToken = "";
@@ -25,6 +28,7 @@ export function useDiaryEntries(creator?: string, month?: string, byUpdate = fal
             pageToken,
             byUpdate,
             archived,
+            workspace,
             startTime: from && timestampFromDate(from.toDate()),
             endTime: to && timestampFromDate(to.toDate()),
           },
@@ -38,8 +42,8 @@ export function useDiaryEntries(creator?: string, month?: string, byUpdate = fal
   });
 }
 
-export function useCalendarMemos(month: string, creator?: string, byUpdate = false) {
-  const query = useDiaryEntries(creator, month, byUpdate);
+export function useCalendarMemos(month: string, viewer?: string, byUpdate = false) {
+  const query = useDiaryEntries("calendar", viewer, month, byUpdate);
   const data = useMemo(() => {
     if (!query.data) return;
     const days: Record<string, DiaryEntry[]> = {};
@@ -57,20 +61,22 @@ export function useCalendarMemos(month: string, creator?: string, byUpdate = fal
   return { ...query, data };
 }
 
-export function useDayMemos(date: string, creator?: string, byUpdate = false) {
+export function useDayMemos(date: string, viewer?: string, byUpdate = false) {
+  const scope = useViewScope("calendar");
   const from = dayjs(date).startOf("day");
   const to = from.add(1, "day").startOf("day");
   return useQuery({
-    queryKey: [...memoKeys.lists(), "calendarDay", creator, from.unix(), to.unix(), byUpdate],
-    enabled: !!creator,
+    queryKey: [...memoKeys.lists(), "calendarDay", viewer, scope, from.unix(), to.unix(), byUpdate],
+    enabled: !!viewer,
     queryFn: async ({ signal }) => {
       const field = byUpdate ? "updated_ts" : "created_ts";
-      const filter = `creator_id == ${extractUserIdFromName(creator!)} && ${field} >= ${from.unix()} && ${field} < ${to.unix()}`;
+      const author = scope === "mine" ? `creator_id == ${extractUserIdFromName(viewer!)} && ` : "";
+      const filter = `${author}${field} >= ${from.unix()} && ${field} < ${to.unix()}`;
       const items = new Map<string, Memo>();
       let pageToken = "";
       do {
         const page = await memoServiceClient.listMemos({ filter, pageSize: 100, pageToken, orderBy: "display_time desc" }, { signal });
-        for (const m of page.memos) if (m.creator === creator) items.set(m.name, m);
+        for (const m of page.memos) items.set(m.name, m);
         pageToken = page.nextPageToken;
       } while (pageToken);
       return Array.from(items.values());

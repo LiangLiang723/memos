@@ -3,8 +3,8 @@ import { ExternalLinkIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MapContainer, Marker, useMap, useMapEvents } from "react-leaflet";
+import { Button } from "@/components/ui/button";
 import { useInstance } from "@/contexts/InstanceContext";
-import { cn } from "@/lib/utils";
 import { InstanceSetting_MemoRelatedSetting_MapSetting_MapProvider } from "@/types/proto/api/v1/instance_service_pb";
 import { gcj02ToWgs84, wgs84ToGcj02 } from "./coord";
 import { buildExternalMapUrl, getMapSettingWithDefaults, isAmapProvider } from "./map-setting";
@@ -82,22 +82,9 @@ interface GlassButtonProps {
 
 const GlassButton = ({ icon, onClick, ariaLabel, title }: GlassButtonProps) => {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={ariaLabel}
-      title={title}
-      className={cn(
-        "h-8 w-8 flex items-center justify-center rounded-lg",
-        "cursor-pointer transition-all duration-200",
-        "bg-white/80 backdrop-blur-md border border-white/30 shadow-lg",
-        "hover:bg-white/90 hover:scale-105 active:scale-95",
-        "dark:bg-black/80 dark:border-white/10 dark:hover:bg-black/90",
-        "focus:outline-none focus:ring-2 focus:ring-blue-500",
-      )}
-    >
+    <Button type="button" variant="outline" size="icon-sm" onClick={onClick} aria-label={ariaLabel} title={title}>
       {icon}
-    </button>
+    </Button>
   );
 };
 

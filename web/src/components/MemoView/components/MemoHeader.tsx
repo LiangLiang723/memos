@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import { BookmarkIcon } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Action, Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import i18n from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -67,9 +68,9 @@ const MemoHeader: React.FC<MemoHeaderProps> = ({ showCreator, showVisibility, sh
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="cursor-pointer">
-                  <BookmarkIcon className="w-4 h-auto text-primary" onClick={onUnpin} />
-                </span>
+                <Button variant="ghost" size="icon-xs" onClick={onUnpin} aria-label={t("common.unpin")} disabled={readonly}>
+                  <BookmarkIcon className="text-primary" />
+                </Button>
               </TooltipTrigger>
               <TooltipContent>
                 <p>{t("common.unpin")}</p>
@@ -103,13 +104,13 @@ const CreatorDisplay: React.FC<CreatorDisplayProps> = ({ creator, displayTime, o
       >
         {creator.displayName || creator.username}
       </Link>
-      <button
+      <Action
         type="button"
         className="w-auto -mt-0.5 text-xs leading-tight text-muted-foreground select-none cursor-pointer hover:opacity-80 transition-colors text-left"
         onClick={onGotoDetail}
       >
         {displayTime}
-      </button>
+      </Action>
     </div>
   </div>
 );
@@ -120,13 +121,13 @@ interface TimeDisplayProps {
 }
 
 const TimeDisplay: React.FC<TimeDisplayProps> = ({ displayTime, onGotoDetail }) => (
-  <button
+  <Action
     type="button"
     className="w-full text-sm leading-tight text-muted-foreground select-none cursor-pointer hover:text-foreground transition-colors text-left"
     onClick={onGotoDetail}
   >
     {displayTime}
-  </button>
+  </Action>
 );
 
 export default MemoHeader;

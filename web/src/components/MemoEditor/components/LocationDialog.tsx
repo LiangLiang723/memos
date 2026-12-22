@@ -87,19 +87,17 @@ export const LocationDialog = ({
               {imageLocationLabels && imageLocationLabels.length > 0 && onSelectImageLocation && (
                 <div className="flex flex-wrap gap-1.5">
                   {imageLocationLabels.map((label, index) => (
-                    <button
+                    <Button
+                      variant={activeImageLocationIndex === index ? "secondary" : "outline"}
+                      aria-pressed={activeImageLocationIndex === index}
+                      size="xs"
                       key={`${label}-${index}`}
                       type="button"
                       onClick={() => onSelectImageLocation(index)}
-                      className={[
-                        "inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors",
-                        activeImageLocationIndex === index
-                          ? "bg-primary/10 text-primary border-primary"
-                          : "bg-background text-foreground border-border hover:bg-accent",
-                      ].join(" ")}
+                      className="rounded-full"
                     >
                       <span className="max-w-[14rem] truncate">图片位置 {index + 1}</span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -130,19 +128,17 @@ export const LocationDialog = ({
                     {candidates.map((candidate) => {
                       const selected = placeholder.trim() === candidate.trim();
                       return (
-                        <button
+                        <Button
+                          variant={selected ? "secondary" : "outline"}
+                          aria-pressed={selected}
+                          size="xs"
                           key={candidate}
                           type="button"
                           onClick={() => onPlaceholderChange(candidate)}
-                          className={[
-                            "inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors",
-                            selected
-                              ? "bg-primary/10 text-primary border-primary"
-                              : "bg-background text-foreground border-border hover:bg-accent",
-                          ].join(" ")}
+                          className="rounded-full"
                         >
                           <span className="max-w-[16rem] truncate">{candidate}</span>
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>

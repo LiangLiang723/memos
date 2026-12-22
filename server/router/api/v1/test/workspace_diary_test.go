@@ -40,7 +40,11 @@ func TestWorkspaceDiaryScope(t *testing.T) {
 		if item.uid == "hidden" {
 			body += " #nsfw"
 		}
-		m, err := ts.Service.CreateMemo(ctx, &v1pb.CreateMemoRequest{MemoId: item.uid, Memo: &v1pb.Memo{Content: body, Visibility: item.visibility, CreateTime: stamp}})
+		memo := &v1pb.Memo{Content: body, Visibility: item.visibility, CreateTime: stamp}
+		if item.uid != "published" && item.uid != "hidden" {
+			memo.Location = &v1pb.Location{Latitude: 31.23, Longitude: 121.47}
+		}
+		m, err := ts.Service.CreateMemo(ctx, &v1pb.CreateMemoRequest{MemoId: item.uid, Memo: memo})
 		require.NoError(t, err)
 		_, err = ts.Service.CreateAttachment(ctx, &v1pb.CreateAttachmentRequest{Attachment: &v1pb.Attachment{Memo: &m.Name, Filename: item.uid + ".jpg", Type: "image/jpeg", Content: []byte("test")}})
 		require.NoError(t, err)
@@ -49,6 +53,19 @@ func TestWorkspaceDiaryScope(t *testing.T) {
 	require.NoError(t, err)
 	_, err = ts.Service.BatchUpdateDiaryEntries(admin, &v1pb.BatchUpdateDiaryEntriesRequest{Names: []string{"memos/archived"}, Action: v1pb.BatchUpdateDiaryEntriesRequest_ARCHIVE})
 	require.NoError(t, err)
+	for filter, expected := range map[string][]string{
+		"has_location":          {"memos/shared", "memos/mine"},
+		"has_location == false": {"memos/published", "memos/hidden"},
+		fmt.Sprintf("has_location && creator_id == %d", u.ID): {"memos/mine"},
+	} {
+		page, err := ts.Service.ListMemos(reader, &v1pb.ListMemosRequest{Filter: filter})
+		require.NoError(t, err)
+		var names []string
+		for _, entry := range page.Memos {
+			names = append(names, entry.Name)
+		}
+		require.ElementsMatch(t, expected, names)
+	}
 	for _, byUpdate := range []bool{false, true} {
 		req := &v1pb.ListDiaryEntriesRequest{Workspace: true, PageSize: 2, ByUpdate: byUpdate}
 		var names []string
@@ -109,6 +126,7 @@ func TestWorkspaceDiaryScope(t *testing.T) {
 	require.EqualValues(t, 4, usage.Categories[0].Count)
 	require.EqualValues(t, 16, usage.Categories[0].Bytes)
 }
+
 func TestWorkspacePreferences(t *testing.T) {
 	ts := newIntegrationService(t)
 	a, err := ts.CreateHostUser(t.Context(), "admin")
@@ -121,7 +139,7 @@ func TestWorkspacePreferences(t *testing.T) {
 	initial, err := ts.Service.GetUserSetting(reader, &v1pb.GetUserSettingRequest{Name: name})
 	require.NoError(t, err)
 	require.Empty(t, initial.GetGeneralSetting().PersonalViews)
-	value := &v1pb.UserSetting_GeneralSetting{PersonalViews: []string{"map", "calendar"}}
+	value := &v1pb.UserSetting_GeneralSetting{PersonalViews: []string{"map", "calendar", "birthday"}}
 	req := &v1pb.UpdateUserSettingRequest{Setting: &v1pb.UserSetting{Name: name, Value: &v1pb.UserSetting_GeneralSetting_{GeneralSetting: value}}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"personal_views"}}}
 	_, err = ts.Service.UpdateUserSetting(admin, req)
 	require.Equal(t, codes.PermissionDenied, status.Code(err))
@@ -132,7 +150,7 @@ func TestWorkspacePreferences(t *testing.T) {
 	req.UpdateMask.Paths = []string{"theme"}
 	changed, err := ts.Service.UpdateUserSetting(reader, req)
 	require.NoError(t, err)
-	require.Equal(t, []string{"map", "calendar"}, changed.GetGeneralSetting().PersonalViews)
+	require.Equal(t, []string{"map", "calendar", "birthday"}, changed.GetGeneralSetting().PersonalViews)
 	req.UpdateMask.Paths = []string{"personal_views"}
 	value.PersonalViews = []string{"unknown"}
 	_, err = ts.Service.UpdateUserSetting(reader, req)

@@ -3,6 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArchiveRestoreIcon, CheckIcon, FileArchiveIcon, LoaderCircleIcon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FileInput } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { diaryServiceClient } from "@/connect";
 import { memoKeys } from "@/hooks/useMemoQueries";
 import { userKeys } from "@/hooks/useUserQueries";
@@ -146,9 +150,7 @@ export default function MemoImportSection({ target, disabled, onLock }: Props) {
 
   return (
     <SettingSection className="border-t pt-5" title={t("restore.title")} description={t("restore.description")}>
-      <input
-        type="file"
-        hidden
+      <FileInput
         accept=".zip,application/zip"
         ref={input}
         onChange={(event) => {
@@ -169,7 +171,7 @@ export default function MemoImportSection({ target, disabled, onLock }: Props) {
             <LoaderCircleIcon className="size-4 animate-spin" />
             {step === "upload" ? t("restore.progress", { percent }) : t(step === "check" ? "restore.verifying" : "restore.writing")}
           </span>
-          {step === "upload" && <progress className="w-full accent-primary" value={percent} max={100} />}
+          {step === "upload" && <Progress aria-label={t("restore.title")} value={percent} max={100} />}
         </div>
       )}
       {summary && (
@@ -190,16 +192,10 @@ export default function MemoImportSection({ target, disabled, onLock }: Props) {
           {summary.missingParents > 0 && <p>{t("restore.orphans", { count: summary.missingParents })}</p>}
           {summary.warnings > 0 && <p>{t("restore.warnings", { count: summary.warnings })}</p>}
           {!summary.committed && summary.nonPrivate > 0 && (
-            <label className="flex items-start gap-2">
-              <input
-                type="checkbox"
-                className="mt-1 size-4 shrink-0 accent-primary"
-                checked={keep}
-                disabled={busy}
-                onChange={(e) => setKeep(e.target.checked)}
-              />
+            <Label className="flex items-start gap-2">
+              <Checkbox className="mt-0.5" checked={keep} disabled={busy} onCheckedChange={(checked) => setKeep(checked === true)} />
               <span>{t("restore.visibility", { count: summary.nonPrivate })}</span>
-            </label>
+            </Label>
           )}
         </div>
       )}

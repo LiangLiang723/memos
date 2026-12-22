@@ -1,12 +1,17 @@
+import MemoFilters from "@/components/MemoFilters";
 import UserMemoMap from "@/components/UserMemoMap";
-import { useMemoFilters } from "@/hooks/useMemoFilters";
+import useCurrentUser from "@/hooks/useCurrentUser";
+import { useWorkspaceMapFilters } from "@/hooks/useMapMemos";
 
 const WorkspaceMap = () => {
-  const filter = useMemoFilters();
+  const user = useCurrentUser();
+  const filters = useWorkspaceMapFilters();
+  if (!user) return null;
 
   return (
-    <div className="w-full h-[calc(100dvh-3rem)] md:h-[calc(100dvh-4rem)]">
-      <UserMemoMap filter={filter} className="h-full" />
+    <div className="flex flex-col w-full h-[calc(100dvh-3rem)] md:h-[calc(100dvh-4rem)]">
+      <MemoFilters />
+      <UserMemoMap key={user.name + (filters.creator ?? "")} {...filters} className="flex-1" />
     </div>
   );
 };

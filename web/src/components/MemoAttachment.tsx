@@ -1,3 +1,4 @@
+import { Action } from "@/components/ui/button";
 import { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 import { getAttachmentUrl, isMidiFile } from "@/utils/attachment";
 import AttachmentIcon from "./AttachmentIcon";
@@ -24,9 +25,9 @@ const MemoAttachment: React.FC<Props> = (props: Props) => {
       ) : (
         <>
           <AttachmentIcon className="w-4! h-4! mr-1" attachment={attachment} />
-          <span className="text-sm max-w-[256px] truncate cursor-pointer" onClick={handlePreviewBtnClick}>
+          <Action className="text-sm max-w-[256px] truncate cursor-pointer" onClick={handlePreviewBtnClick}>
             {attachment.filename}
-          </span>
+          </Action>
         </>
       )}
     </div>

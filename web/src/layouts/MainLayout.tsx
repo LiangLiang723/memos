@@ -21,6 +21,7 @@ const MainLayout = () => {
   const context: MemoExplorerContext = useMemo(() => {
     if (location.pathname === Routes.ROOT) return "home";
     if (location.pathname === Routes.EXPLORE) return "explore";
+    if (location.pathname === Routes.MAP) return "map";
     if (matchPath("/archived", location.pathname)) return "archived";
     if (matchPath("/u/:username", location.pathname)) return "profile";
     return "home"; // fallback

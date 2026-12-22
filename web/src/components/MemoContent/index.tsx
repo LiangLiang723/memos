@@ -7,6 +7,8 @@ import rehypeSanitize from "rehype-sanitize";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+import { Action } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { useTranslate } from "@/utils/i18n";
 import { remarkDisableSetext } from "@/utils/remark-plugins/remark-disable-setext";
@@ -81,7 +83,7 @@ const MemoContent = (props: MemoContentProps) => {
               if (inputProps.node && isTaskListItemNode(inputProps.node)) {
                 return <TaskListItem {...inputProps} />;
               }
-              return <input {...inputProps} />;
+              return inputProps.type === "checkbox" ? <Checkbox checked={inputProps.checked} disabled /> : null;
             }) as React.ComponentType<React.ComponentProps<"input">>,
             span: ((spanProps: React.ComponentProps<"span"> & { node?: Element }) => {
               const { node, ...rest } = spanProps;
@@ -139,14 +141,14 @@ const MemoContent = (props: MemoContentProps) => {
       </div>
       {showCompactMode !== undefined && (
         <div className="relative w-full mt-2">
-          <button
+          <Action
             type="button"
             className="group inline-flex items-center gap-1 px-2 py-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
             onClick={toggleCompactMode}
           >
             <span>{compactLabel}</span>
             {showCompactMode === "ALL" ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
-          </button>
+          </Action>
         </div>
       )}
     </div>

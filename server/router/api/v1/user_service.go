@@ -474,7 +474,7 @@ func (s *APIV1Service) UpdateUserSetting(ctx context.Context, request *v1pb.Upda
 			seen := map[string]bool{}
 			for _, view := range incomingGeneral.PersonalViews {
 				switch view {
-				case "attachments", "map", "calendar", "memories":
+				case "attachments", "map", "calendar", "memories", "birthday":
 				default:
 					return nil, status.Errorf(codes.InvalidArgument, "unsupported data view")
 				}

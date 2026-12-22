@@ -1,5 +1,5 @@
 import { clearAccessToken } from "@/auth-state";
-import { ROUTES } from "@/router/routes";
+import { ROUTES, workspaceBirthdayPath } from "@/router/routes";
 
 const PUBLIC_ROUTES = [
   ROUTES.AUTH, // Authentication pages
@@ -10,6 +10,11 @@ const PUBLIC_ROUTES = [
 
 function isPublicRoute(path: string): boolean {
   return PUBLIC_ROUTES.some((route) => path.startsWith(route));
+}
+
+// Only accept known internal destinations after login.
+export function postLoginRoute() {
+  return new URLSearchParams(window.location.search).get("birthday") === "workspace" ? workspaceBirthdayPath : ROUTES.ROOT;
 }
 
 export function redirectOnAuthFailure(forceRedirect = false): void {
@@ -26,5 +31,6 @@ export function redirectOnAuthFailure(forceRedirect = false): void {
   }
 
   clearAccessToken();
-  window.location.replace(ROUTES.AUTH);
+  const birthday = currentPath === ROUTES.MEMORIES && new URLSearchParams(window.location.search).get("birthday") === "workspace";
+  window.location.replace(birthday ? ROUTES.AUTH + "?birthday=workspace" : ROUTES.AUTH);
 }

@@ -1,5 +1,6 @@
 import type { Element } from "hast";
 import { useLocation } from "react-router-dom";
+import { Action } from "@/components/ui/button";
 import { type MemoFilter, stringifyFilters, useMemoFilterContext } from "@/contexts/MemoFilterContext";
 import useNavigateTo from "@/hooks/useNavigateTo";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,7 @@ interface TagProps extends React.HTMLAttributes<HTMLSpanElement> {
   children?: React.ReactNode;
 }
 
-export const Tag: React.FC<TagProps> = ({ "data-tag": dataTag, children, className, ...props }) => {
+export const Tag: React.FC<TagProps> = ({ "data-tag": dataTag, children, className, node: _node, ...props }) => {
   const { parentPage } = useMemoViewContext();
   const location = useLocation();
   const navigateTo = useNavigateTo();
@@ -47,13 +48,13 @@ export const Tag: React.FC<TagProps> = ({ "data-tag": dataTag, children, classNa
   };
 
   return (
-    <span
+    <Action
       className={cn("inline-block w-auto text-primary cursor-pointer transition-colors hover:text-primary/80", className)}
       data-tag={tag}
       {...props}
       onClick={handleTagClick}
     >
       {children}
-    </span>
+    </Action>
   );
 };

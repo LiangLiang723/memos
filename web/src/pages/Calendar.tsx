@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, LoaderCircleIcon, PenLineIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, LoaderCircleIcon, PenLineIcon } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTodayDate, useWeekdayLabels } from "@/components/ActivityCalendar/hooks";
@@ -7,10 +7,13 @@ import { useCalendarMatrix } from "@/components/ActivityCalendar/useCalendar";
 import MemoEditor from "@/components/MemoEditor";
 import MemoView from "@/components/MemoView/MemoView";
 import MobileHeader from "@/components/MobileHeader";
-import { Button } from "@/components/ui/button";
+import { Action, Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useInstance } from "@/contexts/InstanceContext";
 import { useCalendarMemos, useDayMemos } from "@/hooks/useCalendarMemos";
 import useCurrentUser from "@/hooks/useCurrentUser";
+import { useViewScope } from "@/hooks/useViewScope";
 import i18n from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Routes } from "@/router";
@@ -30,6 +33,7 @@ function DaySnapshot({ memos }: { memos: DiaryEntry[] }) {
 
 export default function Calendar() {
   const user = useCurrentUser();
+  const scope = useViewScope("calendar");
   const t = useTranslate();
   const { generalSetting, memoRelatedSetting } = useInstance();
   const [params, setParams] = useSearchParams();
@@ -60,7 +64,6 @@ export default function Calendar() {
     setParams({ date }, { replace: true, preventScrollReset: true });
   };
   const locale = i18n.resolvedLanguage || i18n.language;
-  const monthLabel = day.toDate().toLocaleDateString(locale, { year: "numeric", month: "long" });
   const dayLabel = day.toDate().toLocaleDateString(locale, { month: "long", day: "numeric", weekday: "short" });
   const now = dayjs();
   const initialDate = day.hour(now.hour()).minute(now.minute()).second(now.second()).toDate();
@@ -72,20 +75,13 @@ export default function Calendar() {
       <div className="mx-auto grid w-full min-w-0 gap-5 px-3 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
         <div className="min-w-0 lg:sticky lg:top-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <label className="group relative flex cursor-pointer items-center gap-2 rounded-lg py-1 focus-within:ring-2 focus-within:ring-ring">
-              <CalendarDaysIcon className="size-5 text-primary" />
-              <span className="text-lg font-semibold tracking-tight sm:text-xl">{monthLabel}</span>
-              <input
-                type="month"
-                aria-label={t("calendarView.month")}
-                value={month}
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                onClick={(event) => event.currentTarget.showPicker?.()}
-                onChange={(e) => {
-                  if (e.target.value) go(`${e.target.value}-01`);
-                }}
-              />
-            </label>
+            <DatePicker
+              mode="month"
+              variant="heading"
+              label={t("calendarView.month")}
+              value={month}
+              onChange={(value) => go(value + "-01")}
+            />
             <div className="flex items-center gap-1">
               <Button
                 variant="ghost"
@@ -103,7 +99,7 @@ export default function Calendar() {
               </Button>
             </div>
           </div>
-          <div className="rounded-2xl border border-border bg-card p-2 shadow-sm sm:p-3">
+          <Card className="p-2 sm:p-3">
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {weekDays.map((weekday) => (
                 <div key={weekday} className="py-1.5 text-center text-xs font-medium text-muted-foreground">
@@ -113,7 +109,7 @@ export default function Calendar() {
               {weeks
                 .flatMap((week) => week.days)
                 .map((cell) => (
-                  <button
+                  <Action
                     key={cell.date}
                     type="button"
                     data-date={cell.date}
@@ -146,7 +142,7 @@ export default function Calendar() {
                         <DaySnapshot memos={data?.days[cell.date] ?? []} />
                       </span>
                     )}
-                  </button>
+                  </Action>
                 ))}
             </div>
             <div role="status" className="mt-2 flex min-h-6 items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
@@ -161,7 +157,7 @@ export default function Calendar() {
               )}
               <span>{t(memoRelatedSetting.displayWithUpdateTime ? "calendarView.updated" : "calendarView.created")}</span>
             </div>
-          </div>
+          </Card>
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
@@ -202,7 +198,14 @@ export default function Calendar() {
             </div>
           )}
           {memos.map((memo) => (
-            <MemoView key={memo.name} memo={memo} parentPage={`${Routes.CALENDAR}?date=${selected}`} showVisibility compact />
+            <MemoView
+              key={memo.name}
+              memo={memo}
+              parentPage={`${Routes.CALENDAR}?date=${selected}`}
+              showCreator={scope === "workspace"}
+              showVisibility
+              compact
+            />
           ))}
         </div>
       </div>

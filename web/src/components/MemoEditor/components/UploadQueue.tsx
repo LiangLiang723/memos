@@ -1,6 +1,7 @@
 import { PauseIcon, PlayIcon, RotateCwIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { useTranslate } from "@/utils/i18n";
 import { uploadService } from "../services/uploadService";
 import { useEditorContext } from "../state";
@@ -87,7 +88,7 @@ export function UploadQueue({ owner }: { owner: string }) {
           {failed ? t("editor.upload-retry") : stopped ? t("editor.upload-resume") : t("editor.upload-pause")}
         </Button>
       </div>
-      <progress className="h-1 w-full accent-primary" aria-label={active.file.name} value={state.ui.uploadProgress} max={100} />
+      <Progress aria-label={active.file.name} value={state.ui.uploadProgress} max={100} />
       {failed && (
         <span role="alert" className="text-sm break-words text-destructive">
           {t("editor.upload-failed")} {stopped.message}

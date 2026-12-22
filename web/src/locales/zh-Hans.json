@@ -14,6 +14,7 @@
     "sign-in-tip": "已有账户？",
     "sign-up-tip": "还没有账户？"
   },
+  "mapView": { "empty": "暂无定位记录", "shown": "已显示 {{shown}} / {{total}} 条", "more": "加载更多（剩余 {{remaining}} 条）" },
   "calendarView": {
     "month": "切换月份",
     "prev": "上个月",
@@ -653,5 +654,29 @@
     "allTags": "全部标签",
     "milestones": "重要时刻",
     "milestoneHint": "用 #里程碑、#第一次 或 #重要 标记日记，在这里回看。也可在「批量整理」中添加。"
+  },
+  "scope": {
+    "title": "资料范围",
+    "description": "默认展示你有权查看的工作区资料。附件用量跟随附件页。这些偏好随账号同步，不会更改笔记的可见性。",
+    "workspace": "工作区",
+    "mine": "我的",
+    "all": "统一设置",
+    "birthday": "生日",
+    "sharedBirthday": "工作区生日",
+    "birthdayHint": "所有已登录成员共享这个生日，用它计算记录当天的年龄。管理员可以修改。",
+    "share": "复制成员链接",
+    "useLocal": "带入本机生日 {{date}}",
+    "unset": "管理员尚未设置生日",
+    "usage": "工作区附件占用",
+    "editable": "只可勾选自己写的日记，其他成员的日记仅供查看。",
+    "readOnly": "只读"
+  },
+  "picker": {
+    "prevYear": "上一年或上一组年份",
+    "nextYear": "下一年或下一组年份",
+    "hour": "时",
+    "minute": "分",
+    "second": "秒",
+    "invalidTime": "本地时区没有这个时间，请重新选择。"
   }
 }

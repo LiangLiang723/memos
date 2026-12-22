@@ -1,3 +1,4 @@
+import { Action } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,7 @@ const ReactionView = (props: Props) => {
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
+          <Action
             type="button"
             className={cn(
               "h-7 border px-2 py-0.5 rounded-full flex flex-row justify-center items-center gap-1",
@@ -45,7 +46,7 @@ const ReactionView = (props: Props) => {
           >
             <span>{reactionType}</span>
             <span className="opacity-60">{users.length}</span>
-          </button>
+          </Action>
         </TooltipTrigger>
         <TooltipContent>
           <p>{formatReactionTooltip(users, reactionType)}</p>

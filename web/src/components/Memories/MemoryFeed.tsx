@@ -2,6 +2,7 @@ import { ArrowUpRightIcon, AudioLinesIcon, CalendarIcon, EyeOffIcon, ImagesIcon,
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Card as Surface } from "@/components/ui/card";
 import { ROUTES } from "@/router/routes";
 import { getAttachmentThumbnailUrl } from "@/utils/attachment";
 import { useTranslate } from "@/utils/i18n";
@@ -36,70 +37,70 @@ function Card({ entry, birthday }: { entry: Memory; birthday: string }) {
   const videos = entry.media.filter(isVideo);
   const voices = entry.media.filter((a) => a.type.startsWith("audio/"));
   return (
-    <Link
-      to={`/${entry.name}`}
-      className="group flex min-w-0 items-center gap-3 rounded-2xl border bg-card p-3 shadow-sm transition hover:border-primary/50 sm:gap-5 sm:p-5"
-    >
-      <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <time className="font-medium tabular-nums">{entry.date}</time>
-          <Age birthday={birthday} date={entry.date} />
-        </div>
-        <div className="text-[15px] leading-relaxed">
-          <MemoryText entry={entry} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {photos.length > 0 && (
-            <span className="inline-flex items-center gap-1">
-              <ImagesIcon className="size-3.5" />
-              {photos.length}
-            </span>
-          )}
-          {videos.length > 0 && (
-            <span className="inline-flex items-center gap-1">
-              <VideoIcon className="size-3.5" />
-              {videos.length}
-            </span>
-          )}
-          {voices.length > 0 && (
-            <span className="inline-flex items-center gap-1">
-              <AudioLinesIcon className="size-3.5" />
-              {voices.length}
-            </span>
-          )}
-          {entry.place && (
-            <span className="inline-flex min-w-0 items-center gap-1">
-              <MapPinIcon className="size-3.5 shrink-0" />
-              <span className="truncate">{entry.place}</span>
-            </span>
-          )}
-          {!entry.hidden &&
-            entry.tags.slice(0, 3).map((tag) => (
-              <span key={tag} className="max-w-48 truncate text-primary">
-                #{tag}
+    <Surface asChild>
+      <Link to={`/${entry.name}`} className="group flex min-w-0 items-center gap-3 p-3 transition hover:border-primary/50 sm:gap-5 sm:p-5">
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <time className="font-medium tabular-nums">{entry.date}</time>
+            <span className="max-w-40 truncate">{entry.creatorDisplayName}</span>
+            <Age birthday={birthday} date={entry.date} />
+          </div>
+          <div className="text-[15px] leading-relaxed">
+            <MemoryText entry={entry} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {photos.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <ImagesIcon className="size-3.5" />
+                {photos.length}
               </span>
+            )}
+            {videos.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <VideoIcon className="size-3.5" />
+                {videos.length}
+              </span>
+            )}
+            {voices.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <AudioLinesIcon className="size-3.5" />
+                {voices.length}
+              </span>
+            )}
+            {entry.place && (
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <MapPinIcon className="size-3.5 shrink-0" />
+                <span className="truncate">{entry.place}</span>
+              </span>
+            )}
+            {!entry.hidden &&
+              entry.tags.slice(0, 3).map((tag) => (
+                <span key={tag} className="max-w-48 truncate text-primary">
+                  #{tag}
+                </span>
+              ))}
+          </div>
+        </div>
+        {photos.length > 0 && (
+          <div className="grid size-20 shrink-0 grid-cols-2 gap-0.5 overflow-hidden rounded-xl bg-muted sm:size-28">
+            {photos.slice(0, photos.length > 3 ? 4 : 1).map((a) => (
+              <img
+                key={a.name}
+                loading="lazy"
+                decoding="async"
+                alt=""
+                className={photos.length > 3 ? "h-full min-h-0 w-full object-cover" : "col-span-2 h-full min-h-0 w-full object-cover"}
+                src={getAttachmentThumbnailUrl(a)}
+              />
             ))}
-        </div>
-      </div>
-      {photos.length > 0 && (
-        <div className="grid size-20 shrink-0 grid-cols-2 gap-0.5 overflow-hidden rounded-xl bg-muted sm:size-28">
-          {photos.slice(0, photos.length > 3 ? 4 : 1).map((a) => (
-            <img
-              key={a.name}
-              loading="lazy"
-              decoding="async"
-              alt=""
-              className={photos.length > 3 ? "h-full min-h-0 w-full object-cover" : "col-span-2 h-full min-h-0 w-full object-cover"}
-              src={getAttachmentThumbnailUrl(a)}
-            />
-          ))}
-        </div>
-      )}
-      <ArrowUpRightIcon
-        aria-label={t("diary.openOriginal")}
-        className="hidden size-4 shrink-0 text-muted-foreground opacity-50 group-hover:opacity-100 sm:block"
-      />
-    </Link>
+          </div>
+        )}
+        <ArrowUpRightIcon
+          aria-label={t("diary.openOriginal")}
+          className="hidden size-4 shrink-0 text-muted-foreground opacity-50 group-hover:opacity-100 sm:block"
+        />
+      </Link>
+    </Surface>
   );
 }
 

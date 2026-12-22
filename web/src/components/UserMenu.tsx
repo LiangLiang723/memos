@@ -30,7 +30,7 @@ const UserMenu = (props: Props) => {
   const t = useTranslate();
   const navigateTo = useNavigateTo();
   const currentUser = useCurrentUser();
-  const { userGeneralSetting, refetchSettings, logout } = useAuth();
+  const { userGeneralSetting, logout } = useAuth();
   const { mutate: updateUserGeneralSetting } = useUpdateUserGeneralSetting(currentUser?.name);
   const sseStatus = useSSEConnectionStatus();
   const currentLocale = getLocaleWithFallback(userGeneralSetting?.locale);
@@ -41,14 +41,7 @@ const UserMenu = (props: Props) => {
     // Apply locale immediately for instant UI feedback and persist to localStorage
     loadLocale(locale);
     // Persist to user settings
-    updateUserGeneralSetting(
-      { generalSetting: { locale }, updateMask: ["locale"] },
-      {
-        onSuccess: () => {
-          refetchSettings();
-        },
-      },
-    );
+    updateUserGeneralSetting({ generalSetting: { locale }, updateMask: ["locale"] });
   };
 
   const handleThemeChange = async (theme: string) => {
@@ -56,14 +49,7 @@ const UserMenu = (props: Props) => {
     // Apply theme immediately for instant UI feedback
     loadTheme(theme);
     // Persist to user settings
-    updateUserGeneralSetting(
-      { generalSetting: { theme }, updateMask: ["theme"] },
-      {
-        onSuccess: () => {
-          refetchSettings();
-        },
-      },
-    );
+    updateUserGeneralSetting({ generalSetting: { theme }, updateMask: ["theme"] });
   };
 
   const handleSignOut = async () => {

@@ -10,8 +10,8 @@ import { useInstance } from "@/contexts/InstanceContext";
 import { absolutifyLink } from "@/helpers/utils";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import { handleError } from "@/lib/error";
-import { Routes } from "@/router";
 import { IdentityProvider, IdentityProvider_Type } from "@/types/proto/api/v1/idp_service_pb";
+import { postLoginRoute } from "@/utils/auth-redirect";
 import { useTranslate } from "@/utils/i18n";
 import { storeOAuthState } from "@/utils/oauth";
 
@@ -21,10 +21,10 @@ const SignIn = () => {
   const [identityProviderList, setIdentityProviderList] = useState<IdentityProvider[]>([]);
   const { generalSetting: instanceGeneralSetting } = useInstance();
 
-  // Redirect to root page if already signed in.
+  // Preserve the shared page when a session already exists.
   useEffect(() => {
     if (currentUser?.name) {
-      window.location.href = Routes.ROOT;
+      window.location.href = postLoginRoute();
     }
   }, [currentUser]);
 
@@ -49,7 +49,7 @@ const SignIn = () => {
       try {
         // Generate and store secure state parameter with CSRF protection
         // Also generate PKCE parameters (code_challenge) for enhanced security if available
-        const { state, codeChallenge } = await storeOAuthState(identityProvider.name);
+        const { state, codeChallenge } = await storeOAuthState(identityProvider.name, postLoginRoute());
 
         // Build OAuth authorization URL with secure state
         // Include PKCE if available (requires HTTPS/localhost for crypto.subtle)

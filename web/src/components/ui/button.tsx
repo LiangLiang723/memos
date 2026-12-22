@@ -3,18 +3,33 @@ import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+const controlFocus =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none";
+
+// For calendar cells, charts and other buttons whose content defines the layout.
+const Action = React.forwardRef<HTMLButtonElement, React.ComponentProps<"button">>(({ className, type = "button", ...props }, ref) => (
+  <button
+    ref={ref}
+    type={type}
+    data-slot="action"
+    className={cn(controlFocus, "cursor-pointer transition-colors disabled:cursor-default", className)}
+    {...props}
+  />
+));
+Action.displayName = "Action";
+
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 active:scale-95 focus-visible:ring-1 focus-visible:ring-ring/35 focus-visible:ring-offset-1",
+  cn(
+    controlFocus,
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0",
+  ),
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-primary-3d border border-primary/20 hover:bg-primary/95 active:bg-primary/85",
-        destructive:
-          "bg-destructive text-destructive-foreground shadow-destructive-3d hover:bg-destructive/95 active:bg-destructive/85 transition-all duration-200",
-        outline:
-          "border border-input border-border/50 bg-background shadow-sm hover:shadow-md hover:-translate-y-0.5 hover:bg-accent hover:text-accent-foreground hover:border-ring transition-all duration-200",
-        secondary:
-          "bg-secondary text-secondary-foreground shadow-sm hover:shadow-md hover:-translate-y-0.5 hover:bg-secondary/90 active:bg-secondary/75 transition-all duration-200",
+        default: "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 active:bg-primary/80",
+        destructive: "bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90 active:bg-destructive/80",
+        outline: "border border-border bg-card text-card-foreground shadow-xs hover:bg-muted hover:text-foreground",
+        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/85",
         ghost: "hover:bg-accent hover:text-accent-foreground active:bg-muted",
         link: "text-primary underline-offset-4 hover:underline",
       },
@@ -25,6 +40,7 @@ const buttonVariants = cva(
         lg: "h-10 px-6 text-base",
         xl: "h-11 px-8 text-base",
         icon: "size-9",
+        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3.5",
         "icon-sm": "size-8",
         "icon-lg": "size-10",
       },
@@ -49,4 +65,4 @@ const Button = React.forwardRef<
 });
 Button.displayName = "Button";
 
-export { Button, buttonVariants };
+export { Action, Button, buttonVariants };

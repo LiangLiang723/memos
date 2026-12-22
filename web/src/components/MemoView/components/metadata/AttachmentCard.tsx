@@ -5,11 +5,10 @@ import { getAttachmentThumbnailUrl, getAttachmentType, getAttachmentUrl } from "
 
 interface AttachmentCardProps {
   attachment: Attachment;
-  onClick?: () => void;
   className?: string;
 }
 
-const AttachmentCard = ({ attachment, onClick, className }: AttachmentCardProps) => {
+const AttachmentCard = ({ attachment, className }: AttachmentCardProps) => {
   const attachmentType = getAttachmentType(attachment);
   const sourceUrl = getAttachmentUrl(attachment);
   const thumbnailUrl = getAttachmentThumbnailUrl(attachment);
@@ -20,7 +19,6 @@ const AttachmentCard = ({ attachment, onClick, className }: AttachmentCardProps)
         src={thumbnailUrl}
         alt={attachment.filename}
         className={cn("w-full h-full object-cover rounded-lg cursor-pointer shadow-sm", className)}
-        onClick={onClick}
         loading="lazy"
         onError={(e) => {
           const target = e.target as HTMLImageElement;
@@ -34,7 +32,7 @@ const AttachmentCard = ({ attachment, onClick, className }: AttachmentCardProps)
 
   if (attachmentType === "video/*") {
     return (
-      <div className={cn("relative w-full h-full rounded-lg overflow-hidden shadow-sm cursor-pointer", className)} onClick={onClick}>
+      <div className={cn("relative w-full h-full rounded-lg overflow-hidden shadow-sm cursor-pointer", className)}>
         <video
           src={sourceUrl + "#t=0.1"}
           className="w-full h-full object-cover"

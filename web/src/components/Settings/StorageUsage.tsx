@@ -1,22 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
 import { HardDriveIcon, RefreshCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { diaryServiceClient } from "@/connect";
 import useCurrentUser from "@/hooks/useCurrentUser";
+import { useViewScope } from "@/hooks/useViewScope";
 import { cn } from "@/lib/utils";
 import { formatFileSize } from "@/utils/format";
 import { useTranslate } from "@/utils/i18n";
 
 const kinds = ["image", "video", "audio", "other"] as const;
-const colors = { image: "bg-teal-500", video: "bg-sky-500", audio: "bg-amber-500", other: "bg-slate-400" };
+const colors = { image: "bg-chart-1", video: "bg-chart-2", audio: "bg-chart-3", other: "bg-chart-4" };
 
 export default function StorageUsage({ instance = false }: { instance?: boolean }) {
   const t = useTranslate();
   const user = useCurrentUser();
+  const workspace = useViewScope("attachments") === "workspace" && !instance;
   const { data, isFetching, isError, refetch } = useQuery({
-    queryKey: ["storage-usage", user?.name, instance],
+    queryKey: ["storage-usage", user?.name, instance, workspace],
     enabled: !!user,
-    queryFn: ({ signal }) => diaryServiceClient.getStorageUsage({ instance }, { signal }),
+    queryFn: ({ signal }) => diaryServiceClient.getStorageUsage({ instance, workspace }, { signal }),
     staleTime: 15_000,
   });
   const items = kinds.map((kind) => {
@@ -28,11 +31,11 @@ export default function StorageUsage({ instance = false }: { instance?: boolean 
   const capacity = Number(data?.capacityBytes);
   const available = Number(data?.availableBytes);
   return (
-    <div className="w-full min-w-0 rounded-xl border bg-card p-4">
+    <Card className="w-full p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-medium">
           <HardDriveIcon className="size-4 text-primary" />
-          {t(instance ? "usage.all" : "usage.mine")}
+          {t(instance ? "usage.all" : workspace ? "scope.usage" : "usage.mine")}
         </div>
         <Button
           size="icon"
@@ -82,6 +85,6 @@ export default function StorageUsage({ instance = false }: { instance?: boolean 
           </div>
         </>
       )}
-    </div>
+    </Card>
   );
 }

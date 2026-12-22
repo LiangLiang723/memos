@@ -1,5 +1,6 @@
 import { FileAudioIcon, FileIcon, PaperclipIcon } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Action } from "@/components/ui/button";
 import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 import { getAttachmentThumbnailUrl, getAttachmentType, getAttachmentUrl } from "@/utils/attachment";
 import { formatFileSize, getFileTypeLabel } from "@/utils/format";
@@ -89,12 +90,13 @@ const VisualItem = ({ attachment, onVisualClick }: VisualItemProps) => {
   };
 
   return (
-    <div
+    <Action
+      aria-label={attachment.filename}
       className="aspect-square rounded-lg overflow-hidden bg-muted/40 border border-border hover:border-accent/50 shadow-sm transition-all cursor-pointer"
       onClick={handleClick}
     >
       <AttachmentCard attachment={attachment} className="rounded-none" />
-    </div>
+    </Action>
   );
 };
 

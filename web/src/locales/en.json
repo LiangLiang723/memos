@@ -14,6 +14,7 @@
     "sign-in-tip": "Already have an account?",
     "sign-up-tip": "Don't have an account yet?"
   },
+  "mapView": { "empty": "No locations found", "shown": "Showing {{shown}} of {{total}}", "more": "Load more ({{remaining}} left)" },
   "calendarView": {
     "month": "Change month",
     "prev": "Previous month",
@@ -658,5 +659,29 @@
     "allTags": "All tags",
     "milestones": "Milestones",
     "milestoneHint": "Tag your entries with #milestone or #first to see them here. You can also add tags under Manage."
+  },
+  "scope": {
+    "title": "Data scope",
+    "description": "Use visible workspace content or just your own. Attachment usage follows Attachments. Your choices sync across devices and never change the visibility of your notes.",
+    "workspace": "Workspace",
+    "mine": "Mine",
+    "all": "All views",
+    "birthday": "Birthday",
+    "sharedBirthday": "Workspace birthday",
+    "birthdayHint": "All signed-in members share this birthday and see the age on each entry. Administrators can change it.",
+    "share": "Copy member link",
+    "useLocal": "Use saved date {{date}}",
+    "unset": "No birthday set",
+    "usage": "Workspace attachments",
+    "editable": "Shared entries are read-only. Only your own notes can be selected.",
+    "readOnly": "Read only"
+  },
+  "picker": {
+    "prevYear": "Previous year or group",
+    "nextYear": "Next year or group",
+    "hour": "Hour",
+    "minute": "Minute",
+    "second": "Second",
+    "invalidTime": "This local time does not exist. Choose another time."
   }
 }

@@ -1,3 +1,4 @@
+import { Action, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MemoRelation_Type } from "@/types/proto/api/v1/memo_service_pb";
 import { useTranslate } from "@/utils/i18n";
@@ -10,14 +11,9 @@ import { AttachmentList, LocationDisplay, RelationList } from "./metadata";
 const NsfwOverlay: React.FC<{ onClick?: () => void }> = ({ onClick }) => {
   const t = useTranslate();
   return (
-    <div className="absolute inset-0 z-10 pt-4 flex items-center justify-center" onClick={onClick}>
-      <button
-        type="button"
-        className="rounded-lg border border-border bg-card px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-accent hover:bg-accent hover:text-foreground"
-      >
-        {t("memo.click-to-show-nsfw-content")}
-      </button>
-    </div>
+    <Action onClick={onClick} className="absolute inset-0 z-10 pt-4 flex items-center justify-center">
+      <span className={buttonVariants({ variant: "outline", size: "xs" })}>{t("memo.click-to-show-nsfw-content")}</span>
+    </Action>
   );
 };
 

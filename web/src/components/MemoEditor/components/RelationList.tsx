@@ -3,6 +3,7 @@ import { LinkIcon, XIcon } from "lucide-react";
 import type { FC } from "react";
 import { useEffect, useState } from "react";
 import RelationCard from "@/components/MemoView/components/metadata/RelationCard";
+import { Button } from "@/components/ui/button";
 import { memoServiceClient } from "@/connect";
 import type { MemoRelation } from "@/types/proto/api/v1/memo_service_pb";
 import { MemoRelation_Memo, MemoRelation_MemoSchema, MemoRelation_Type } from "@/types/proto/api/v1/memo_service_pb";
@@ -26,7 +27,9 @@ const RelationItemCard: FC<{
       <RelationCard memo={memo!} parentPage={parentPage} className="flex-1 hover:bg-transparent" />
 
       {onRemove && (
-        <button
+        <Button
+          variant="ghost"
+          size="icon-xs"
           type="button"
           onClick={onRemove}
           className="p-1 mr-0.5 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 active:bg-destructive/10 transition-all touch-manipulation"
@@ -34,7 +37,7 @@ const RelationItemCard: FC<{
           aria-label={t("common.remove")}
         >
           <XIcon className="w-3 h-3 text-muted-foreground hover:text-destructive" />
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import L, { DivIcon, Marker as LeafletMarker } from "leaflet";
+import { Button } from "@/components/ui/button";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import { MapPinIcon, XIcon } from "lucide-react";
@@ -9,10 +10,10 @@ import MemoView from "@/components/MemoView/MemoView";
 import { getMapSettingWithDefaults, toProviderLocation } from "@/components/map/map-setting";
 import { defaultMarkerIcon, ThemedTileLayer } from "@/components/map/map-utils";
 import { useInstance } from "@/contexts/InstanceContext";
-import { useInfiniteMemos } from "@/hooks/useMemoQueries";
+import { useMapMemos } from "@/hooks/useMapMemos";
 import { cn } from "@/lib/utils";
-import { State } from "@/types/proto/api/v1/common_pb";
 import { Memo } from "@/types/proto/api/v1/memo_service_pb";
+import { useTranslate } from "@/utils/i18n";
 
 interface Props {
   creator?: string;
@@ -40,11 +41,6 @@ const createClusterCustomIcon = (cluster: ClusterGroup) => {
   });
 };
 
-const extractUserIdFromName = (name: string): string => {
-  const match = name.match(/users\/(\d+)/);
-  return match ? match[1] : "";
-};
-
 const INITIAL_VISIBLE_MEMO_COUNT = 23;
 const LOAD_MORE_MEMO_STEP = 9;
 
@@ -69,18 +65,14 @@ const MapFitBounds = ({ memos, provider }: { memos: Memo[]; provider: Parameters
 const UserMemoMap = ({ creator, filter, className }: Props) => {
   const { memoRelatedSetting } = useInstance();
   const mapSetting = getMapSettingWithDefaults(memoRelatedSetting.mapSetting);
-  const creatorId = useMemo(() => (creator ? extractUserIdFromName(creator) : ""), [creator]);
-  const combinedFilter = useMemo(() => {
-    const conditions = [creatorId ? `creator_id == ${creatorId}` : "", filter || ""].filter(Boolean);
-    return conditions.length > 0 ? conditions.join(" && ") : undefined;
-  }, [creatorId, filter]);
-
-  const { data, isLoading } = useInfiniteMemos({
-    state: State.NORMAL,
-    orderBy: "display_time desc",
-    pageSize: 1000,
-    ...(combinedFilter ? { filter: combinedFilter } : {}),
+  const t = useTranslate();
+  const { data, isLoading, isFetching, isError, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = useMapMemos({
+    creator,
+    filter,
   });
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !isError) void fetchNextPage();
+  }, [fetchNextPage, hasNextPage, isFetching, isError]);
 
   const memosWithLocation = useMemo(() => data?.pages.flatMap((page) => page.memos).filter((memo) => memo.location) || [], [data]);
   const [selectedMemoNames, setSelectedMemoNames] = useState<string[]>([]);
@@ -151,11 +143,21 @@ const UserMemoMap = ({ creator, filter, className }: Props) => {
           hasSelectedMemos ? "h-[42%]" : "h-full",
         )}
       >
-        {memosWithLocation.length === 0 && (
+        {isError && (
+          <Button
+            className="absolute top-2 left-1/2 -translate-x-1/2 z-[1000]"
+            variant="outline"
+            size="sm"
+            onClick={() => (isFetchNextPageError ? fetchNextPage() : refetch())}
+          >
+            {t("calendarView.retry")}
+          </Button>
+        )}
+        {memosWithLocation.length === 0 && !isError && (
           <div className="absolute inset-0 z-[1000] flex items-center justify-center pointer-events-none">
             <div className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-background/70 px-4 py-2 shadow-sm backdrop-blur-sm">
               <MapPinIcon className="h-5 w-5 text-muted-foreground opacity-60" />
-              <p className="text-xs font-medium text-muted-foreground">No location data found</p>
+              <p className="text-xs font-medium text-muted-foreground">{t("mapView.empty")}</p>
             </div>
           </div>
         )}
@@ -212,18 +214,18 @@ const UserMemoMap = ({ creator, filter, className }: Props) => {
           <>
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="text-xs text-muted-foreground">
-                已显示 {visibleSelectedMemos.length} / {selectedMemos.length} 条
+                {t("mapView.shown", { shown: visibleSelectedMemos.length, total: selectedMemos.length })}
               </div>
               <div className="flex items-center gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => setSelectedMemoNames([])}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent"
-                  aria-label="Close selected memo"
-                  title="Close"
+                  size="icon-sm"
+                  variant="outline"
+                  aria-label={t("common.close")}
                 >
                   <XIcon className="h-4 w-4" />
-                </button>
+                </Button>
               </div>
             </div>
             <div className="space-y-3">
@@ -232,6 +234,7 @@ const UserMemoMap = ({ creator, filter, className }: Props) => {
                   key={`${memo.name}-${memo.displayTime}`}
                   memo={memo}
                   parentPage="/map"
+                  showCreator={!creator}
                   compact={false}
                   className="mb-0 whitespace-normal"
                 />
@@ -239,13 +242,14 @@ const UserMemoMap = ({ creator, filter, className }: Props) => {
             </div>
             {hasMoreSelectedMemos && (
               <div className="mt-3 flex justify-center whitespace-normal">
-                <button
+                <Button
                   type="button"
-                  className="inline-flex items-center rounded-md border border-border px-3 py-1.5 text-sm text-foreground hover:bg-accent"
+                  size="sm"
+                  variant="outline"
                   onClick={() => setVisibleMemoCount((previousCount) => previousCount + LOAD_MORE_MEMO_STEP)}
                 >
-                  加载更多（剩余 {remainingSelectedMemoCount} 条）
-                </button>
+                  {t("mapView.more", { remaining: remainingSelectedMemoCount })}
+                </Button>
               </div>
             )}
           </>

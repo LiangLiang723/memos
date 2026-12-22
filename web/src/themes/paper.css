@@ -1,4 +1,8 @@
 :root {
+  --chart-1: var(--primary);
+  --chart-2: #6687a0;
+  --chart-3: #bd8530;
+  --chart-4: #9b958a;
   --background: oklch(0.95 0.015 75);
   --foreground: oklch(0.25 0.02 65);
   --card: oklch(0.98 0.008 80);

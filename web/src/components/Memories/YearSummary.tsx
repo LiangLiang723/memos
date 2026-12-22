@@ -1,6 +1,8 @@
 import { BookHeartIcon, CameraIcon, ClapperboardIcon, HashIcon, MapPinIcon, MicIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
+import { Action } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { getAttachmentThumbnailUrl } from "@/utils/attachment";
 import { useTranslate } from "@/utils/i18n";
@@ -35,7 +37,7 @@ export function YearSummary({
   ];
   return (
     <div className="space-y-5">
-      <section className="relative overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-amber-400/10 p-5 sm:p-8">
+      <Card className="relative overflow-hidden bg-gradient-to-br from-primary/10 to-card p-5 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="space-y-2">
             <p className="text-sm font-medium text-muted-foreground">{t("memory.yearTitle", { year })}</p>
@@ -73,15 +75,15 @@ export function YearSummary({
             </div>
           ))}
         </div>
-      </section>
-      <section className="rounded-2xl border bg-card p-4 sm:p-6">
+      </Card>
+      <Card className=" p-4 sm:p-6">
         <h3 className="mb-4 font-semibold">{t("memory.monthly")}</h3>
         <div className="flex items-end justify-between gap-1 sm:gap-3">
           {stats.months.map((count, index) => {
             const month = String(index + 1).padStart(2, "0");
             const label = t("memory.monthLabel", { month: index + 1, count });
             return (
-              <button
+              <Action
                 type="button"
                 key={month}
                 disabled={count === 0}
@@ -101,11 +103,11 @@ export function YearSummary({
                   />
                 </div>
                 <span className="text-xs text-muted-foreground tabular-nums">{index + 1}</span>
-              </button>
+              </Action>
             );
           })}
         </div>
-      </section>
+      </Card>
       <div className="grid gap-4 sm:grid-cols-2">
         {(
           [
@@ -113,7 +115,7 @@ export function YearSummary({
             ["places", MapPinIcon],
           ] as const
         ).map(([kind, Icon]) => (
-          <section key={kind} className="min-w-0 rounded-2xl border bg-card p-4 sm:p-6">
+          <Card key={kind} className=" p-4 sm:p-6">
             <h3 className="mb-3 flex items-center gap-2 font-semibold">
               <Icon className="size-4 text-primary" />
               {t(kind === "tags" ? "memory.tags" : "memory.visited")}
@@ -130,9 +132,9 @@ export function YearSummary({
               const classes = "flex w-full items-center gap-2 rounded-md py-2 text-sm hover:text-primary";
               if (kind === "tags")
                 return (
-                  <button type="button" key={label} className={classes} onClick={() => showTag(label)}>
+                  <Action type="button" key={label} className={classes} onClick={() => showTag(label)}>
                     {row}
-                  </button>
+                  </Action>
                 );
               return (
                 <Link key={label} className={classes} to={`/${entries.find((item) => item.place.trim() === label)?.name}`}>
@@ -140,7 +142,7 @@ export function YearSummary({
                 </Link>
               );
             })}
-          </section>
+          </Card>
         ))}
       </div>
     </div>

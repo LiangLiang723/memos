@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 import { getImageLocationCandidateDistanceMeters, setImageLocationCandidateDistanceMeters } from "@/components/map/map-setting";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useInstance } from "@/contexts/InstanceContext";
 import { handleError } from "@/lib/error";
@@ -136,14 +138,13 @@ const MapSettings = () => {
               />
             </SettingRow>
             {mapSetting.hasAmapSecurityKey && (
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+              <Label className="flex items-center gap-2 text-sm">
+                <Checkbox
                   checked={mapSetting.clearAmapSecurityKey}
-                  onChange={(e) => updatePartialMapSetting({ clearAmapSecurityKey: e.target.checked, amapSecurityKey: "" })}
+                  onCheckedChange={(checked) => updatePartialMapSetting({ clearAmapSecurityKey: checked === true, amapSecurityKey: "" })}
                 />
                 {t("setting.clear-map-secret")}
-              </label>
+              </Label>
             )}
           </>
         )}

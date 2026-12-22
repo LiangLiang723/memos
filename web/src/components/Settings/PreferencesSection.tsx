@@ -13,50 +13,30 @@ import VisibilityIcon from "../VisibilityIcon";
 import SettingGroup from "./SettingGroup";
 import SettingRow from "./SettingRow";
 import SettingSection from "./SettingSection";
+import ViewScopeSettings from "./ViewScopeSettings";
 import WebhookSection from "./WebhookSection";
 
 const PreferencesSection = () => {
   const t = useTranslate();
-  const { currentUser, userGeneralSetting: generalSetting, refetchSettings } = useAuth();
+  const { currentUser, userGeneralSetting: generalSetting } = useAuth();
   const { mutate: updateUserGeneralSetting } = useUpdateUserGeneralSetting(currentUser?.name);
 
   const handleLocaleSelectChange = async (locale: Locale) => {
     // Apply locale immediately for instant UI feedback and persist to localStorage
     loadLocale(locale);
     // Persist to user settings
-    updateUserGeneralSetting(
-      { generalSetting: { locale }, updateMask: ["locale"] },
-      {
-        onSuccess: () => {
-          refetchSettings();
-        },
-      },
-    );
+    updateUserGeneralSetting({ generalSetting: { locale }, updateMask: ["locale"] });
   };
 
   const handleDefaultMemoVisibilityChanged = (value: string) => {
-    updateUserGeneralSetting(
-      { generalSetting: { memoVisibility: value }, updateMask: ["memo_visibility"] },
-      {
-        onSuccess: () => {
-          refetchSettings();
-        },
-      },
-    );
+    updateUserGeneralSetting({ generalSetting: { memoVisibility: value }, updateMask: ["memo_visibility"] });
   };
 
   const handleThemeChange = async (theme: string) => {
     // Apply theme immediately for instant UI feedback
     loadTheme(theme);
     // Persist to user settings
-    updateUserGeneralSetting(
-      { generalSetting: { theme }, updateMask: ["theme"] },
-      {
-        onSuccess: () => {
-          refetchSettings();
-        },
-      },
-    );
+    updateUserGeneralSetting({ generalSetting: { theme }, updateMask: ["theme"] });
   };
 
   // Provide default values if setting is not loaded yet
@@ -70,14 +50,7 @@ const PreferencesSection = () => {
     });
 
   const handleCommentDefaultVisibilityChange = (value: string) => {
-    updateUserGeneralSetting(
-      { generalSetting: { commentDefaultVisibility: value }, updateMask: ["comment_default_visibility"] },
-      {
-        onSuccess: () => {
-          refetchSettings();
-        },
-      },
-    );
+    updateUserGeneralSetting({ generalSetting: { commentDefaultVisibility: value }, updateMask: ["comment_default_visibility"] });
   };
 
   return (
@@ -114,6 +87,7 @@ const PreferencesSection = () => {
         </SettingRow>
       </SettingGroup>
 
+      <ViewScopeSettings />
       <SettingGroup title="显示与排版" showSeparator>
         <SettingRow label="评论区默认状态" description="进入主页时评论区的默认折叠/展开状态。">
           <Select value={setting.commentDefaultVisibility || "COLLAPSED"} onValueChange={handleCommentDefaultVisibilityChange}>

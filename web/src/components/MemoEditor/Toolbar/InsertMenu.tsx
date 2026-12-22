@@ -11,6 +11,7 @@ import { resolveLocationLabel } from "@/components/map/geocoding";
 import { getImageLocationCandidateDistanceMeters, getMapSettingWithDefaults } from "@/components/map/map-setting";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { FileInput } from "@/components/ui/input";
 import { useInstance } from "@/contexts/InstanceContext";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { LocationSchema, type MemoRelation } from "@/types/proto/api/v1/memo_service_pb";
@@ -587,25 +588,15 @@ const InsertMenu = (props: InsertMenuProps & { compact?: boolean }) => {
         )}
       </div>
 
-      <input
-        className="hidden"
+      <FileInput
         ref={photoInputRef}
         disabled={isUploading}
         onChange={handleFileInputChange}
-        type="file"
         multiple={true}
         accept="image/*,video/*,.heic,.heif"
       />
 
-      <input
-        className="hidden"
-        ref={fileInputRef}
-        disabled={isUploading}
-        onChange={handleFileInputChange}
-        type="file"
-        multiple={true}
-        accept="*"
-      />
+      <FileInput ref={fileInputRef} disabled={isUploading} onChange={handleFileInputChange} multiple={true} accept="*" />
 
       {voiceOpen && (
         <VoiceNoteDialog

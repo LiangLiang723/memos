@@ -180,6 +180,18 @@ func NewSchema() Schema {
 			Type:     FieldTypeString,
 			AliasFor: "tags",
 		},
+		"has_location": {
+			Name:   "has_location",
+			Kind:   FieldKindBoolColumn,
+			Type:   FieldTypeBool,
+			Column: Column{Table: "memo", Name: "payload"},
+			Expressions: map[DialectName]string{
+				DialectSQLite:   "COALESCE(json_type(%s, '$.location') = 'object', false)",
+				DialectMySQL:    "COALESCE(JSON_TYPE(JSON_EXTRACT(%s, '$.location')) = 'OBJECT', false)",
+				DialectPostgres: "COALESCE(jsonb_typeof(%s->'location') = 'object', false)",
+			},
+			AllowedComparisonOps: map[ComparisonOperator]bool{CompareEq: true, CompareNeq: true},
+		},
 		"has_task_list": {
 			Name:     "has_task_list",
 			Kind:     FieldKindJSONBool,
@@ -235,6 +247,7 @@ func NewSchema() Schema {
 		cel.Variable("tag", cel.StringType),
 		cel.Variable("tags", cel.ListType(cel.StringType)),
 		cel.Variable("visibility", cel.StringType),
+		cel.Variable("has_location", cel.BoolType),
 		cel.Variable("has_task_list", cel.BoolType),
 		cel.Variable("has_link", cel.BoolType),
 		cel.Variable("has_code", cel.BoolType),

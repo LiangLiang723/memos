@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { FileInput, Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useInstance } from "@/contexts/InstanceContext";
@@ -158,19 +158,20 @@ function UpdateAccountDialog({ open, onOpenChange, onSuccess }: Props) {
         <div className="flex flex-col gap-4">
           <div className="flex flex-row items-center gap-2">
             <Label>{t("common.avatar")}</Label>
-            <label className="relative cursor-pointer hover:opacity-80">
+            <Label className="relative cursor-pointer hover:opacity-80">
               <UserAvatar className="w-10 h-10" avatarUrl={state.avatarUrl} />
-              <input type="file" accept="image/*" className="absolute invisible w-full h-full inset-0" onChange={handleAvatarChanged} />
-            </label>
+              <FileInput accept="image/*" className="absolute invisible w-full h-full inset-0" onChange={handleAvatarChanged} />
+            </Label>
             {state.avatarUrl && (
-              <XIcon
-                className="w-4 h-auto cursor-pointer opacity-60 hover:opacity-80"
-                onClick={() =>
-                  setPartialState({
-                    avatarUrl: "",
-                  })
-                }
-              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("common.remove")}
+                onClick={() => setPartialState({ avatarUrl: "" })}
+              >
+                <XIcon />
+              </Button>
             )}
           </div>
           <div className="grid gap-2">

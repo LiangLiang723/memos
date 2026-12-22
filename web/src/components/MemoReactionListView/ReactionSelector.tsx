@@ -1,9 +1,11 @@
 import { SmilePlusIcon } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useInstance } from "@/contexts/InstanceContext";
 import { cn } from "@/lib/utils";
 import type { Memo } from "@/types/proto/api/v1/memo_service_pb";
+import { useTranslate } from "@/utils/i18n";
 import { useReactionActions } from "./hooks";
 
 interface Props {
@@ -13,6 +15,7 @@ interface Props {
 }
 
 const ReactionSelector = (props: Props) => {
+  const t = useTranslate();
   const { memo, className, onOpenChange } = props;
   const [open, setOpen] = useState(false);
   const { memoRelatedSetting } = useInstance();
@@ -30,19 +33,22 @@ const ReactionSelector = (props: Props) => {
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <span
-          className={cn(
-            "h-7 w-7 flex justify-center items-center rounded-full border cursor-pointer transition-all hover:opacity-80",
-            className,
-          )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          type="button"
+          aria-label={t("setting.memo-related-settings.reactions")}
+          className={cn("size-7 rounded-full border text-muted-foreground", className)}
         >
-          <SmilePlusIcon className="w-4 h-4 mx-auto text-muted-foreground" />
-        </span>
+          <SmilePlusIcon />
+        </Button>
       </PopoverTrigger>
       <PopoverContent align="center" className="max-w-[90vw] sm:max-w-md">
         <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1 max-h-64 overflow-y-auto">
           {memoRelatedSetting.reactions.map((reactionType) => (
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               type="button"
               key={reactionType}
               className={cn(
@@ -52,7 +58,7 @@ const ReactionSelector = (props: Props) => {
               onClick={() => handleReactionClick(reactionType)}
             >
               {reactionType}
-            </button>
+            </Button>
           ))}
         </div>
       </PopoverContent>

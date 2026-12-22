@@ -1,5 +1,6 @@
 import { MapPinIcon, XIcon } from "lucide-react";
 import type { FC } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Location } from "@/types/proto/api/v1/memo_service_pb";
 import { useTranslate } from "@/utils/i18n";
@@ -33,7 +34,9 @@ const LocationDisplay: FC<LocationDisplayProps> = ({ location, onRemove, classNa
       </div>
 
       {onRemove && (
-        <button
+        <Button
+          variant="ghost"
+          size="icon-xs"
           type="button"
           onClick={onRemove}
           className="p-0.5 rounded hover:bg-destructive/10 active:bg-destructive/10 transition-colors touch-manipulation shrink-0 ml-auto"
@@ -41,7 +44,7 @@ const LocationDisplay: FC<LocationDisplayProps> = ({ location, onRemove, classNa
           aria-label={t("common.remove")}
         >
           <XIcon className="w-3 h-3 text-muted-foreground hover:text-destructive" />
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -5,6 +5,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import MemoContent from "@/components/MemoContent";
 import UserAvatar from "@/components/UserAvatar";
+import { Action } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemoComments } from "@/hooks/useMemoQueries";
 import { useUser } from "@/hooks/useUserQueries";
@@ -38,7 +40,7 @@ const SubCommentItem = ({ comment }: { comment: Memo }) => {
   const displayName = creator?.displayName || creator?.username;
 
   return (
-    <div
+    <Card
       className="flex gap-2 w-full cursor-pointer group bg-muted/30 border border-border/50 rounded-lg p-2 shadow-sm transition-all hover:shadow-md"
       onClick={(e) => {
         e.stopPropagation();
@@ -49,7 +51,9 @@ const SubCommentItem = ({ comment }: { comment: Memo }) => {
       <div className="flex flex-col w-full min-w-0">
         <div className="flex items-center gap-2 opacity-80">
           <span className="text-[13px] font-semibold text-foreground">{displayName}</span>
-          <span className="text-[11px] text-muted-foreground">{dayjs(createTime).format("MM-DD HH:mm")}</span>
+          <Link to={`/${comment.name}`} onClick={(e) => e.stopPropagation()} className="text-[11px] text-muted-foreground">
+            {dayjs(createTime).format("MM-DD HH:mm")}
+          </Link>
         </div>
         <div className="opacity-90 text-[13px] leading-snug">
           <MemoContent content={comment.content} compact={true} />
@@ -60,7 +64,7 @@ const SubCommentItem = ({ comment }: { comment: Memo }) => {
           </div>
         )}
       </div>
-    </div>
+    </Card>
   );
 };
 
@@ -78,7 +82,7 @@ const CommentItem = ({ comment, collapsed }: { comment: Memo; collapsed: boolean
 
   if (collapsed) {
     return (
-      <div
+      <Action
         className="flex items-center gap-2 py-1.5 px-2.5 mx-2 my-1 bg-card border border-border/40 rounded-lg shadow-sm hover:shadow-md transition-all cursor-pointer"
         onClick={handleGotoDetail}
       >
@@ -93,12 +97,12 @@ const CommentItem = ({ comment, collapsed }: { comment: Memo; collapsed: boolean
             <span>{comment.attachments.length}</span>
           </div>
         )}
-      </div>
+      </Action>
     );
   }
 
   return (
-    <div
+    <Card
       className="flex gap-2.5 p-3 mx-2 my-1.5 bg-card border border-border/50 rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer"
       onClick={handleGotoDetail}
     >
@@ -111,7 +115,9 @@ const CommentItem = ({ comment, collapsed }: { comment: Memo; collapsed: boolean
       <div className="flex flex-col w-full min-w-0">
         <div className="flex items-center gap-2 mb-0.5">
           <span className="text-[14px] font-medium text-foreground/90 hover:text-primary transition-colors">{displayName}</span>
-          <span className="text-[12px] text-muted-foreground/60">{dayjs(createTime).format("MM-DD HH:mm")}</span>
+          <Link to={`/${comment.name}`} onClick={(e) => e.stopPropagation()} className="text-xs text-muted-foreground">
+            {dayjs(createTime).format("MM-DD HH:mm")}
+          </Link>
         </div>
 
         <div className="text-[14px] text-foreground/90 mb-1 leading-relaxed">
@@ -126,7 +132,7 @@ const CommentItem = ({ comment, collapsed }: { comment: Memo; collapsed: boolean
 
         {computeCommentAmount(comment) > 0 && <SubCommentList parentName={comment.name} />}
       </div>
-    </div>
+    </Card>
   );
 };
 
@@ -151,16 +157,17 @@ const MemoCommentListView: React.FC = () => {
 
   return (
     <div className="w-full mt-1 border border-border/60 rounded-lg flex flex-col gap-0 overflow-hidden bg-background shadow-sm transition-all">
-      <div
-        className="flex items-center justify-between px-4 py-2 bg-transparent border-b border-border/50 cursor-pointer hover:bg-muted/50 transition-colors"
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <div className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground group">
+      <div className="flex items-center justify-between px-4 py-2 bg-transparent border-b border-border/50 cursor-pointer hover:bg-muted/50 transition-colors">
+        <Action
+          aria-expanded={isExpanded}
+          onClick={() => setIsExpanded((value) => !value)}
+          className="flex flex-1 items-center gap-1.5 text-[13px] font-medium text-muted-foreground group"
+        >
           {t("memo.comment.self")} {commentAmount > 1 ? `(${commentAmount})` : ""}
           <div className="p-0.5 rounded-full group-hover:bg-background transition-colors ml-1">
             {isExpanded ? <ChevronUpIcon className="w-3 h-3" /> : <ChevronDownIcon className="w-3 h-3" />}
           </div>
-        </div>
+        </Action>
         <Link
           to={`/${memo.name}#comments`}
           className="flex items-center gap-0.5 text-[13px] text-muted-foreground/80 hover:text-primary transition-colors"

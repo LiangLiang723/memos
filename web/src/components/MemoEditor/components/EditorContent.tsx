@@ -1,5 +1,6 @@
 import { LoaderIcon, XIcon } from "lucide-react";
 import { forwardRef } from "react";
+import { Button } from "@/components/ui/button";
 import Editor, { type EditorRefActions } from "../Editor";
 import { useBlobUrls, useDragAndDrop } from "../hooks";
 import { useEditorContext } from "../state";
@@ -108,7 +109,9 @@ export const EditorContent = forwardRef<EditorRefActions, EditorContentProps>(({
                     </span>
                   </div>
                 )}
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
                   type="button"
                   onClick={() => handleRemoveMedia(media.id, media.isLocal)}
                   className="absolute z-20 top-1 right-1 inline-flex items-center justify-center size-5 rounded-full bg-black/60 text-white opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
@@ -116,7 +119,7 @@ export const EditorContent = forwardRef<EditorRefActions, EditorContentProps>(({
                   title={media.category === "video" ? "移除视频" : "移除图片"}
                 >
                   <XIcon className="size-3" />
-                </button>
+                </Button>
               </div>
             ))}
           </div>

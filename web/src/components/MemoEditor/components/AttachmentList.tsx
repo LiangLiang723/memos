@@ -1,5 +1,6 @@
 import { ChevronDownIcon, ChevronUpIcon, FileIcon, LoaderIcon, PaperclipIcon, XIcon } from "lucide-react";
 import type { FC } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 import { formatFileSize, getFileTypeLabel } from "@/utils/format";
@@ -72,7 +73,9 @@ const AttachmentItemCard: FC<{
           </span>
         )}
         {onMoveUp && (
-          <button
+          <Button
+            variant="ghost"
+            size="icon-xs"
             type="button"
             onClick={onMoveUp}
             disabled={!canMoveUp}
@@ -84,11 +87,13 @@ const AttachmentItemCard: FC<{
             aria-label="Move attachment up"
           >
             <ChevronUpIcon className="w-3 h-3 text-muted-foreground" />
-          </button>
+          </Button>
         )}
 
         {onMoveDown && (
-          <button
+          <Button
+            variant="ghost"
+            size="icon-xs"
             type="button"
             onClick={onMoveDown}
             disabled={!canMoveDown}
@@ -100,11 +105,13 @@ const AttachmentItemCard: FC<{
             aria-label="Move attachment down"
           >
             <ChevronDownIcon className="w-3 h-3 text-muted-foreground" />
-          </button>
+          </Button>
         )}
 
         {onRemove && (
-          <button
+          <Button
+            variant="ghost"
+            size="icon-xs"
             type="button"
             onClick={onRemove}
             className="p-0.5 rounded hover:bg-destructive/10 active:bg-destructive/10 transition-colors ml-0.5 touch-manipulation"
@@ -112,7 +119,7 @@ const AttachmentItemCard: FC<{
             aria-label={t("common.remove")}
           >
             <XIcon className="w-3 h-3 text-muted-foreground hover:text-destructive" />
-          </button>
+          </Button>
         )}
       </div>
     </div>

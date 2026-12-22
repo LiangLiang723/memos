@@ -2,6 +2,7 @@ import { Edit3Icon, MoreVerticalIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { Action, Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { shortcutServiceClient } from "@/connect";
 import { useAuth } from "@/contexts/AuthContext";
@@ -67,7 +68,9 @@ function ShortcutsSection() {
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <PlusIcon className="w-4 h-auto cursor-pointer" onClick={handleCreateShortcut} />
+              <Button type="button" variant="ghost" size="icon-xs" aria-label={t("common.create")} onClick={handleCreateShortcut}>
+                <PlusIcon />
+              </Button>
             </TooltipTrigger>
             <TooltipContent>
               <p>{t("common.create")}</p>
@@ -87,16 +90,19 @@ function ShortcutsSection() {
               key={shortcutId}
               className="shrink-0 w-full text-sm rounded-md leading-6 flex flex-row justify-between items-center select-none gap-2 text-muted-foreground"
             >
-              <span
+              <Action
+                aria-pressed={selected}
                 className={cn("truncate cursor-pointer text-muted-foreground", selected && "text-primary font-medium")}
                 onClick={() => (selected ? setShortcut(undefined) : setShortcut(shortcutId))}
               >
                 {emoji && <span className="text-base mr-1">{emoji}</span>}
                 {title.trim()}
-              </span>
+              </Action>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <MoreVerticalIcon className="w-4 h-auto shrink-0 text-muted-foreground cursor-pointer hover:text-foreground" />
+                  <Button type="button" variant="ghost" size="icon-xs" aria-label={t("common.more")}>
+                    <MoreVerticalIcon />
+                  </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" alignOffset={-12}>
                   <DropdownMenuItem onClick={() => handleEditShortcut(shortcut)}>

@@ -10,6 +10,7 @@ import {
   SheetIcon,
 } from "lucide-react";
 import React, { useState } from "react";
+import { Action } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 import { getAttachmentThumbnailUrl, getAttachmentType, getAttachmentUrl, isAnimatedImageMimeType } from "@/utils/attachment";
@@ -47,21 +48,23 @@ const AttachmentIcon = (props: Props) => {
     return (
       <>
         <SquareDiv className={cn(className, "flex items-center justify-center overflow-clip")}>
-          <img
-            className="min-w-full min-h-full object-cover"
-            src={previewUrl}
-            onClick={handleImageClick}
-            onError={(e) => {
-              // Fallback to original image if thumbnail fails
-              const target = e.target as HTMLImageElement;
-              if (target.src.includes("?thumbnail=true")) {
-                console.warn("Thumbnail failed, falling back to original image:", attachmentUrl);
-                target.src = attachmentUrl;
-              }
-            }}
-            decoding="async"
-            loading="lazy"
-          />
+          <Action aria-label={attachment.filename} onClick={handleImageClick} className="size-full">
+            <img
+              alt=""
+              className="size-full object-cover"
+              src={previewUrl}
+              onError={(e) => {
+                // Fallback to original image if thumbnail fails
+                const target = e.target as HTMLImageElement;
+                if (target.src.includes("?thumbnail=true")) {
+                  console.warn("Thumbnail failed, falling back to original image:", attachmentUrl);
+                  target.src = attachmentUrl;
+                }
+              }}
+              decoding="async"
+              loading="lazy"
+            />
+          </Action>
         </SquareDiv>
 
         <PreviewImageDialog
@@ -91,7 +94,7 @@ const AttachmentIcon = (props: Props) => {
       case "application/msexcel":
         return <SheetIcon strokeWidth={strokeWidth} className="w-full h-auto" />;
       case "application/zip":
-        return <FileArchiveIcon onClick={previewResource} strokeWidth={strokeWidth} className="w-full h-auto" />;
+        return <FileArchiveIcon strokeWidth={strokeWidth} className="w-full h-auto" />;
       case "application/x-java-archive":
         return <BinaryIcon strokeWidth={strokeWidth} className="w-full h-auto" />;
       default:
@@ -100,9 +103,9 @@ const AttachmentIcon = (props: Props) => {
   };
 
   return (
-    <div onClick={previewResource} className={cn(className, "max-w-16 opacity-50")}>
+    <Action aria-label={attachment.filename} onClick={previewResource} className={cn(className, "max-w-16 opacity-50")}>
       {getAttachmentIcon()}
-    </div>
+    </Action>
   );
 };
 

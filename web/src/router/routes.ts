@@ -11,5 +11,7 @@ export const ROUTES = {
   AUTH: "/auth",
 } as const;
 
+export const workspaceBirthdayPath = ROUTES.MEMORIES + "?birthday=workspace";
+
 export type RouteKey = keyof typeof ROUTES;
 export type RoutePath = (typeof ROUTES)[RouteKey];

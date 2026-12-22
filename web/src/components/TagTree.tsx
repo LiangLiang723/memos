@@ -1,6 +1,7 @@
 import { ChevronRightIcon, HashIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import useToggle from "react-use/lib/useToggle";
+import { Action, Button } from "@/components/ui/button";
 import { type MemoFilter, useMemoFilterContext } from "@/contexts/MemoFilterContext";
 
 interface Tag {
@@ -118,7 +119,8 @@ const TagItemContainer = (props: TagItemContainerProps) => {
   return (
     <>
       <div className="relative flex flex-row justify-between items-center w-full leading-6 py-0 mt-px text-sm select-none shrink-0">
-        <div
+        <Action
+          aria-pressed={isActive}
           className={`flex flex-row justify-start items-center whitespace-nowrap shrink leading-5 mr-1 cursor-pointer transition-colors ${
             isActive ? "text-primary" : "text-muted-foreground"
           }`}
@@ -128,17 +130,21 @@ const TagItemContainer = (props: TagItemContainerProps) => {
           <span className={`whitespace-nowrap hover:opacity-80 ${isActive ? "font-medium" : ""}`}>
             {tag.key} {tag.amount > 1 && <span className="opacity-60">({tag.amount})</span>}
           </span>
-        </div>
+        </Action>
         <div className="flex flex-row justify-end items-center">
           {hasSubTags ? (
-            <span
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={tag.key}
+              aria-expanded={showSubTags}
               className={`flex flex-row justify-center items-center w-6 h-6 shrink-0 transition-all rotate-0 cursor-pointer ${
                 showSubTags && "rotate-90"
               }`}
               onClick={handleToggleBtnClick}
             >
               <ChevronRightIcon className="w-5 h-5 text-muted-foreground hover:text-foreground" />
-            </span>
+            </Button>
           ) : null}
         </div>
       </div>

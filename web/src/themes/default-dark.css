@@ -1,4 +1,8 @@
 :root {
+  --chart-1: var(--primary);
+  --chart-2: #6bb7ec;
+  --chart-3: #f1bc66;
+  --chart-4: #9cabbc;
   /* Surfaces — layered from darkest to lightest, neutral gray tones */
   --background: #171717;
   --foreground: #e8e8e8;
@@ -12,7 +16,7 @@
 
   /* Primary — bright green, clearly interactive in dark context */
   --primary: #4ade80;
-  --primary-foreground: #fcfcfc;
+  --primary-foreground: #10281b;
 
   /* Secondary — subtle elevated surface for secondary buttons */
   --secondary: #1c5030;

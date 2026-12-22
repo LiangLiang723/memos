@@ -1,4 +1,5 @@
 import { memo, useRef } from "react";
+import { Action } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { DEFAULT_CELL_SIZE, SMALL_CELL_SIZE } from "./constants";
@@ -79,7 +80,7 @@ export const CalendarCell = memo((props: CalendarCellProps) => {
   );
 
   const button = (
-    <button
+    <Action
       type="button"
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
@@ -90,7 +91,7 @@ export const CalendarCell = memo((props: CalendarCellProps) => {
       className={buttonClasses}
     >
       {day.label}
-    </button>
+    </Action>
   );
 
   const shouldShowTooltip = tooltipText && day.count > 0 && !disableTooltip;

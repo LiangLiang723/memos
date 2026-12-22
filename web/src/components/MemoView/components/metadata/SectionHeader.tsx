@@ -1,4 +1,5 @@
 import { LucideIcon } from "lucide-react";
+import { Action } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface SectionHeaderProps {
@@ -23,7 +24,7 @@ const SectionHeader = ({ icon: Icon, title, count, tabs }: SectionHeaderProps) =
         <div className="flex items-center gap-0.5">
           {tabs.map((tab, idx) => (
             <div key={tab.id} className="flex items-center gap-0.5">
-              <button
+              <Action
                 onClick={tab.onClick}
                 className={cn(
                   "text-xs px-0 py-0 transition-colors",
@@ -31,7 +32,7 @@ const SectionHeader = ({ icon: Icon, title, count, tabs }: SectionHeaderProps) =
                 )}
               >
                 {tab.label} ({tab.count})
-              </button>
+              </Action>
               {idx < tabs.length - 1 && <span className="text-muted-foreground/40 font-mono text-xs">/</span>}
             </div>
           ))}

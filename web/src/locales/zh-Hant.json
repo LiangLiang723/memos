@@ -14,6 +14,7 @@
     "sign-in-tip": "已經有帳戶了嗎？",
     "sign-up-tip": "還沒有帳戶嗎？"
   },
+  "mapView": { "empty": "暫無定位記錄", "shown": "已顯示 {{shown}} / {{total}} 則", "more": "載入更多（剩餘 {{remaining}} 則）" },
   "calendarView": {
     "month": "切換月份",
     "prev": "上個月",
@@ -629,5 +630,29 @@
     "allTags": "全部標籤",
     "milestones": "重要時刻",
     "milestoneHint": "用 #里程碑、#第一次 或 #重要 標記日記，在這裡回顧。也可在「批次整理」中新增。"
+  },
+  "scope": {
+    "title": "資料範圍",
+    "description": "預設顯示你有權查看的工作區資料。附件用量跟隨附件頁。這些偏好隨帳號同步，不會更改筆記的可見性。",
+    "workspace": "工作區",
+    "mine": "我的",
+    "all": "統一設定",
+    "birthday": "生日",
+    "sharedBirthday": "工作區生日",
+    "birthdayHint": "所有已登入成員共用這個生日，用它計算記錄當天的年齡。管理員可以修改。",
+    "share": "複製成員連結",
+    "useLocal": "帶入本機生日 {{date}}",
+    "unset": "管理員尚未設定生日",
+    "usage": "工作區附件用量",
+    "editable": "只可勾選自己寫的日記，其他成員的日記僅供查看。",
+    "readOnly": "唯讀"
+  },
+  "picker": {
+    "prevYear": "上一年或上一組年份",
+    "nextYear": "下一年或下一組年份",
+    "hour": "時",
+    "minute": "分",
+    "second": "秒",
+    "invalidTime": "本地時區沒有這個時間，請重新選擇。"
   }
 }

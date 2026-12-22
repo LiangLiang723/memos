@@ -20,6 +20,7 @@ interface AuthContextValue extends AuthState {
   initialize: () => Promise<void>;
   logout: () => Promise<void>;
   refetchSettings: () => Promise<void>;
+  applyGeneralSetting: (account: string, setting: UserSetting_GeneralSetting) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -162,19 +163,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("online", retryInitialize);
   }, [initialize, state.currentUser, state.isInitialized]);
 
+  const account = state.currentUser?.name;
   const refetchSettings = useCallback(async () => {
-    // Use functional setState to get current user without including state in dependencies
-    setState((prev) => {
-      if (!prev.currentUser) return prev;
+    if (!account) return;
+    const settings = await fetchUserSettings(account);
+    setState((current) => (current.currentUser?.name === account ? { ...current, ...settings } : current));
+  }, [account, fetchUserSettings]);
 
-      // Fetch settings asynchronously
-      fetchUserSettings(prev.currentUser.name).then((settings) => {
-        setState((current) => ({ ...current, ...settings }));
-      });
-
-      return prev;
-    });
-  }, [fetchUserSettings]);
+  const applyGeneralSetting = useCallback((account: string, setting: UserSetting_GeneralSetting) => {
+    setState((current) => (current.currentUser?.name === account ? { ...current, userGeneralSetting: setting } : current));
+  }, []);
 
   // Memoize context value to prevent unnecessary re-renders of consumers
   const value = useMemo(
@@ -183,8 +181,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       initialize,
       logout,
       refetchSettings,
+      applyGeneralSetting,
     }),
-    [state, initialize, logout, refetchSettings],
+    [state, initialize, logout, refetchSettings, applyGeneralSetting],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

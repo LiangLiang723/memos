@@ -1,6 +1,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { LinkIcon } from "lucide-react";
 import { MemoPreview } from "@/components/MemoPreview";
+import { Action } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { VisuallyHidden } from "@/components/ui/visually-hidden";
@@ -53,10 +54,11 @@ export const LinkMemoDialog = ({
               filteredMemos.map((memo) => {
                 const alreadyLinked = isAlreadyLinked(memo.name);
                 return (
-                  <div
+                  <Action
+                    disabled={alreadyLinked}
                     key={memo.name}
                     className={cn(
-                      "flex cursor-pointer items-start border-b border-border last:border-b-0 px-3 py-2.5 hover:bg-accent/50 transition-colors",
+                      "flex w-full text-left cursor-pointer items-start border-b border-border last:border-b-0 px-3 py-2.5 hover:bg-accent/50 transition-colors",
                       alreadyLinked && "opacity-40 cursor-default",
                     )}
                     onClick={() => !alreadyLinked && onSelectMemo(memo)}
@@ -71,7 +73,7 @@ export const LinkMemoDialog = ({
                       </div>
                       <MemoPreview content={memo.content} attachments={memo.attachments} />
                     </div>
-                  </div>
+                  </Action>
                 );
               })
             )}

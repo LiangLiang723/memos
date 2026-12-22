@@ -1,6 +1,7 @@
 import copy from "copy-to-clipboard";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { getThemeWithFallback, resolveTheme } from "@/utils/theme";
@@ -123,7 +124,9 @@ function CodeSnippet({ codeContent, language }: { codeContent: string; language:
       {/* Header with language label and copy button */}
       <div className="flex items-center justify-between px-2 py-1 border-b border-border bg-muted/30">
         <span className="text-xs text-foreground select-none">{language || "text"}</span>
-        <button
+        <Button
+          variant="ghost"
+          size="xs"
           onClick={handleCopy}
           className={cn(
             "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs",
@@ -145,7 +148,7 @@ function CodeSnippet({ codeContent, language }: { codeContent: string; language:
               <span>Copy</span>
             </>
           )}
-        </button>
+        </Button>
       </div>
 
       {/* Code content */}
