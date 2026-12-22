@@ -1,6 +1,7 @@
 package fileserver
 
 import (
+	"archive/zip"
 	"context"
 	"crypto/rand"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -33,18 +35,51 @@ type memoExportData struct {
 	attachmentsCount int
 }
 
-// writeMemoExport writes a Memos export file holding every memo the user
-// created, including comments and archived memos, and the attachments linked
-// to them. Nothing another user created is included. exportTime is recorded
-// in the manifest; callers name the download after the same instant. Every
-// memo row the archive needs is loaded before the first byte is written, so a
-// failure loading them surfaces before the response is committed. Attachment
-// content is read while writing; a failure there truncates the archive.
-func (s *FileServerService) writeMemoExport(ctx context.Context, user *store.User, w io.Writer, exportTime time.Time) error {
-	if user == nil {
-		return errors.New("user is required")
+// writeWorkspaceExport groups the viewer's visible, unarchived notes into
+// independent user exports. Stream one account at a time without extracting files.
+func (s *FileServerService) writeWorkspaceExport(ctx context.Context, viewer *store.User, w io.Writer, exportTime time.Time) error {
+	users, err := s.Store.ListUsers(ctx, &store.FindUser{})
+	if err != nil {
+		return errors.Wrap(err, "failed to list workspace authors")
 	}
-	export, err := s.loadMemoExportData(ctx, user)
+	writer := zip.NewWriter(w)
+	seen := make(map[string]bool)
+	normal := store.Normal
+	for _, user := range users {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		find := &store.FindMemo{CreatorID: &user.ID, RowStatus: &normal, ExcludeComments: true}
+		if user.ID != viewer.ID {
+			find.VisibilityList = []store.Visibility{store.Public, store.Protected}
+		}
+		memos, err := s.Store.ListMemos(ctx, find)
+		if err != nil {
+			return errors.Wrap(err, "failed to list visible workspace memos")
+		}
+		if len(memos) == 0 {
+			continue
+		}
+		path := memoexport.WorkspaceAccountPath(user.Username)
+		key := strings.ToLower(path)
+		if seen[key] {
+			return errors.New("duplicate workspace account filename")
+		}
+		seen[key] = true
+		entry, err := writer.CreateHeader(&zip.FileHeader{Name: path, Method: zip.Store, Modified: exportTime.UTC()})
+		if err != nil {
+			return errors.Wrap(err, "failed to create account entry")
+		}
+		if err := s.writeMemoExport(ctx, user, memos, entry, exportTime); err != nil {
+			return err
+		}
+	}
+	return writer.Close()
+}
+
+// writeMemoExport writes the selected author's notes and their own linked files.
+func (s *FileServerService) writeMemoExport(ctx context.Context, user *store.User, memos []*store.Memo, w io.Writer, exportTime time.Time) error {
+	export, err := s.loadMemoExportData(ctx, user, memos)
 	if err != nil {
 		return err
 	}
@@ -78,11 +113,7 @@ func (s *FileServerService) writeMemoExport(ctx context.Context, user *store.Use
 	return writer.Close()
 }
 
-func (s *FileServerService) loadMemoExportData(ctx context.Context, user *store.User) (*memoExportData, error) {
-	memos, err := s.Store.ListMemos(ctx, &store.FindMemo{CreatorID: &user.ID})
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to list memos")
-	}
+func (s *FileServerService) loadMemoExportData(ctx context.Context, user *store.User, memos []*store.Memo) (*memoExportData, error) {
 	export := &memoExportData{
 		memos:           memos,
 		attachmentsByID: make(map[int32][]*store.Attachment),
@@ -256,9 +287,17 @@ func (s *FileServerService) expireExport(job *preparedExport) {
 	}
 }
 
-// serveMemoExport stages one private archive at a time. An unavailable file
-// must not leave the user with a truncated ZIP and an HTTP success response.
+func (s *FileServerService) serveWorkspaceExport(c *echo.Context) error {
+	return s.serveExport(c, true)
+}
+
 func (s *FileServerService) serveMemoExport(c *echo.Context) error {
+	return s.serveExport(c, false)
+}
+
+// serveExport stages one private archive at a time. An unavailable file must
+// not leave the user with a truncated ZIP and an HTTP success response.
+func (s *FileServerService) serveExport(c *echo.Context, workspace bool) error {
 	req := c.Request()
 	ctx := req.Context()
 	c.Response().Header().Set("Cache-Control", "private, no-store")
@@ -275,13 +314,20 @@ func (s *FileServerService) serveMemoExport(c *echo.Context) error {
 	if viewer.Role != store.RoleAdmin {
 		return echo.NewHTTPError(http.StatusForbidden, "administrator required")
 	}
-	name := c.Param("identifier")
-	user, err := s.Store.GetUser(ctx, &store.FindUser{Username: &name})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to read account")
-	}
-	if user == nil {
-		return echo.NewHTTPError(http.StatusNotFound, "account not found")
+	var user *store.User
+	var targetID int32 // User IDs are positive. Zero denotes the workspace of this viewer.
+	label := "workspace"
+	if !workspace {
+		name := c.Param("identifier")
+		user, err = s.Store.GetUser(ctx, &store.FindUser{Username: &name})
+		if err != nil {
+			return echo.NewHTTPError(http.StatusInternalServerError, "failed to read account")
+		}
+		if user == nil {
+			return echo.NewHTTPError(http.StatusNotFound, "account not found")
+		}
+		targetID = user.ID
+		label = fmt.Sprint(targetID)
 	}
 	if prepare {
 		browser, err := s.authenticator.AuthenticateToUser(ctx, "", req.Header.Get("Cookie"))
@@ -291,7 +337,7 @@ func (s *FileServerService) serveMemoExport(c *echo.Context) error {
 	} else if req.URL.Query().Has("prepared") {
 		job := s.prepared.Load()
 		if job == nil || job.id != c.QueryParam("prepared") || job.viewer != viewer.ID ||
-			job.target != user.ID || !s.prepared.CompareAndSwap(job, nil) {
+			job.target != targetID || !s.prepared.CompareAndSwap(job, nil) {
 			return echo.NewHTTPError(http.StatusNotFound, "export unavailable")
 		}
 		defer s.discardExport(job.file)
@@ -312,16 +358,25 @@ func (s *FileServerService) serveMemoExport(c *echo.Context) error {
 		}
 	}()
 	now := time.Now().UTC()
-	if err := s.writeMemoExport(ctx, user, file, now); err != nil {
-		slog.Warn("memo export failed", "user_id", user.ID, "error", err)
+	if workspace {
+		err = s.writeWorkspaceExport(ctx, viewer, file, now)
+	} else {
+		var memos []*store.Memo
+		memos, err = s.Store.ListMemos(ctx, &store.FindMemo{CreatorID: &user.ID})
+		if err == nil {
+			err = s.writeMemoExport(ctx, user, memos, file, now)
+		}
+	}
+	if err != nil {
+		slog.Warn("memo export failed", "target", label, "error", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "export failed, check attachment storage and free space")
 	}
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "cannot read export")
 	}
-	filename := fmt.Sprintf("memos-%d-%s.zip", user.ID, now.Format("20060102-150405"))
+	filename := fmt.Sprintf("memos-%s-%s.zip", label, now.Format("20060102-150405"))
 	if prepare {
-		job := &preparedExport{id: rand.Text(), viewer: viewer.ID, target: user.ID, filename: filename, file: file}
+		job := &preparedExport{id: rand.Text(), viewer: viewer.ID, target: targetID, filename: filename, file: file}
 		held = true
 		s.prepared.Store(job)
 		time.AfterFunc(time.Minute, func() { s.expireExport(job) })

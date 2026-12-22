@@ -117,6 +117,8 @@ func (s *FileServerService) RegisterRoutes(echoServer *echo.Echo) {
 	fileGroup := echoServer.Group("/file")
 	fileGroup.GET("/attachments/:uid/:filename", s.serveAttachmentFile)
 	fileGroup.GET("/users/:identifier/avatar", s.serveUserAvatar)
+	fileGroup.GET("/workspace/export", s.serveWorkspaceExport)
+	fileGroup.POST("/workspace/export", s.serveWorkspaceExport)
 	fileGroup.GET("/users/:identifier/export", s.serveMemoExport)
 	fileGroup.POST("/users/:identifier/export", s.serveMemoExport)
 }

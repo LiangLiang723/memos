@@ -415,3 +415,47 @@ func TestWriterRefusesRecordBeforeAttachment(t *testing.T) {
 	err := writer.WriteMemo(fixture.memos[1], nil)
 	require.ErrorContains(t, err, "must be written before memo")
 }
+
+func TestReadAccountRequiresOneStoredLayerAndMatchingManifest(t *testing.T) {
+	fixture := newGoldenFixture()
+	single := writeFixture(t, fixture)
+	wrap := func(content []byte, method uint16, paths ...string) []byte {
+		t.Helper()
+		var buf bytes.Buffer
+		w := zip.NewWriter(&buf)
+		for _, name := range paths {
+			out, err := w.CreateHeader(&zip.FileHeader{Name: name, Method: method})
+			require.NoError(t, err)
+			_, err = out.Write(content)
+			require.NoError(t, err)
+		}
+		require.NoError(t, w.Close())
+		return buf.Bytes()
+	}
+	readAs := func(data []byte, user string) (*File, error) {
+		return ReadAccount(bytes.NewReader(data), int64(len(data)), user)
+	}
+	path := WorkspaceAccountPath("steven")
+	workspace := wrap(single, zip.Store, path)
+	for _, data := range [][]byte{single, workspace} {
+		archive, err := readAs(data, "steven")
+		require.NoError(t, err)
+		requireFixtureRoundTrip(t, fixture, archive)
+		_, err = readAs(data, "other")
+		require.ErrorIs(t, err, ErrAccountMismatch)
+	}
+	wrong := wrap(single, zip.Store, WorkspaceAccountPath("other"))
+	_, err := readAs(wrong, "other")
+	require.ErrorIs(t, err, ErrAccountMismatch)
+	for _, data := range [][]byte{
+		wrap(workspace, zip.Store, path),
+		wrap(single, zip.Deflate, path),
+		wrap(single, zip.Store, path, path),
+		wrap(single, zip.Store, path, "../other.zip"),
+		wrap(single, zip.Store, path, "accounts/member-a/b.zip"),
+		wrap(single, zip.Store, path, "unexpected.txt"),
+	} {
+		_, err := readAs(data, "steven")
+		require.Error(t, err)
+	}
+}

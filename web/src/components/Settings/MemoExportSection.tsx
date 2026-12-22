@@ -1,10 +1,10 @@
 import { DownloadIcon, LoaderCircleIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { OptionSelect } from "@/components/ui/option-select";
 import { getRequestToken } from "@/connect";
-import useCurrentUser from "@/hooks/useCurrentUser";
 import { useListUsers } from "@/hooks/useUserQueries";
+import { State } from "@/types/proto/api/v1/common_pb";
 import { useTranslate } from "@/utils/i18n";
 import MemoImportSection from "./MemoImportSection";
 import SettingSection from "./SettingSection";
@@ -25,9 +25,10 @@ const saveDownload = (url: string, filename: string) => {
 
 const MemoExportSection = () => {
   const t = useTranslate();
-  const current = useCurrentUser();
   const { data: users = [], isLoading, isError } = useListUsers();
-  const [name, setName] = useState(current?.username || "");
+  const [name, setName] = useState("");
+  const accounts = users.map((user) => ({ ...user, label: (user.displayName || user.username) + " (@" + user.username + ")" }));
+  const targets = accounts.filter((user) => user.state === State.NORMAL).map(({ name, label }) => ({ value: name, label }));
   const [importing, setImporting] = useState(false);
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState("");
@@ -42,11 +43,11 @@ const MemoExportSection = () => {
     setFailed(false);
     setMessage(t("setting.export-section.preparing"));
     try {
-      const filename = `memos-${name}-${new Date().toISOString().slice(0, 10)}.zip`;
+      const filename = `memos-${name || "workspace"}-${new Date().toISOString().slice(0, 10)}.zip`;
       // On supporting browsers, stream directly into the selected file.
       const handle = await (window as SaveWindow).showSaveFilePicker?.({ suggestedName: filename });
       const token = await getRequestToken();
-      const endpoint = `/file/users/${encodeURIComponent(name)}/export`;
+      const endpoint = name ? `/file/users/${encodeURIComponent(name)}/export` : "/file/workspace/export";
       const options: RequestInit = {
         signal: abort.signal,
         credentials: "same-origin",
@@ -98,32 +99,30 @@ const MemoExportSection = () => {
   }
   return (
     <>
-      <SettingSection title={t("setting.export")} description={t("setting.export-section.description")}>
+      <SettingSection
+        title={t("setting.export")}
+        description={t(name ? "setting.export-section.description" : "setting.export-section.workspace")}
+      >
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">{t("setting.export-section.account")}</span>
-          <Select
+          <span className="text-sm font-medium">{t("setting.export-section.scope")}</span>
+          <OptionSelect
+            label={t("setting.export-section.scope")}
             value={name}
-            onValueChange={(v) => {
+            className="w-full max-w-sm"
+            options={[{ value: "", label: t("scope.workspace") }, ...accounts.map(({ username, label }) => ({ value: username, label }))]}
+            onChange={(v) => {
               setName(v);
               setMessage("");
+              setFailed(false);
             }}
             disabled={working || isLoading || importing}
-          >
-            <SelectTrigger className="w-full max-w-sm" aria-label={t("setting.export-section.account")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {users.map((user) => (
-                <SelectItem key={user.name} value={user.username}>
-                  {user.displayName || user.username} (@{user.username})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
         </div>
-        <div className="text-sm text-muted-foreground">{t("setting.export-section.privacy")}</div>
+        <div className="text-sm text-muted-foreground">
+          {t(name ? "setting.export-section.privacy" : "setting.export-section.workspacePrivacy")}
+        </div>
         <div className="flex items-center gap-2">
-          <Button onClick={download} disabled={working || importing || !users.some((u) => u.username === name)}>
+          <Button onClick={download} disabled={working || importing || (!!name && !users.some((u) => u.username === name))}>
             {working ? <LoaderCircleIcon className="size-4 animate-spin" /> : <DownloadIcon className="size-4" />}
             {t("setting.export-section.download")}
           </Button>
@@ -137,12 +136,7 @@ const MemoExportSection = () => {
           {isError ? t("setting.export-section.failed") : message}
         </div>
       </SettingSection>
-      <MemoImportSection
-        key={name}
-        target={users.find((u) => u.username === name)?.name ?? ""}
-        disabled={working || isLoading}
-        onLock={setImporting}
-      />
+      <MemoImportSection accounts={targets} disabled={working || isLoading} onLock={setImporting} />
     </>
   );
 };

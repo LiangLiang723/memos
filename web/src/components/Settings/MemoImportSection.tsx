@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FileInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Progress } from "@/components/ui/progress";
 import { diaryServiceClient } from "@/connect";
 import { memoKeys } from "@/hooks/useMemoQueries";
@@ -15,14 +16,15 @@ import { formatFileSize } from "@/utils/format";
 import { useTranslate } from "@/utils/i18n";
 import SettingSection from "./SettingSection";
 
-type Props = { target: string; disabled: boolean; onLock: (locked: boolean) => void };
+type Props = { accounts: { value: string; label: string }[]; disabled: boolean; onLock: (locked: boolean) => void };
 const release = (uploadId: string) => {
   if (uploadId) void diaryServiceClient.importMemoArchive({ action: Action.CANCEL, uploadId }, { timeoutMs: 10000 }).catch(() => {});
 };
 
-export default function MemoImportSection({ target, disabled, onLock }: Props) {
+export default function MemoImportSection({ accounts, disabled, onLock }: Props) {
   const t = useTranslate();
   const cache = useQueryClient();
+  const [target, setTarget] = useState("");
   const [summary, setSummary] = useState<ImportMemoArchiveResponse>();
   const [keep, setKeep] = useState(false);
   const [percent, setPercent] = useState(0);
@@ -150,6 +152,20 @@ export default function MemoImportSection({ target, disabled, onLock }: Props) {
 
   return (
     <SettingSection className="border-t pt-5" title={t("restore.title")} description={t("restore.description")}>
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-medium">{t("restore.target")}</span>
+        <OptionSelect
+          label={t("restore.target")}
+          value={target}
+          className="w-full max-w-sm"
+          options={[{ value: "", label: t("setting.export-section.account") }, ...accounts]}
+          disabled={disabled || busy || (!!summary && !summary.committed)}
+          onChange={(value) => {
+            reset();
+            setTarget(value);
+          }}
+        />
+      </div>
       <FileInput
         accept=".zip,application/zip"
         ref={input}

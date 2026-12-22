@@ -152,13 +152,12 @@ func (s *APIV1Service) reviewImport(ctx context.Context, u *uploadSession[import
 		return nil, status.Errorf(codes.NotFound, "archive is unavailable")
 	}
 	defer file.Close()
-	archive, err := memoexport.Read(file, u.totalSize)
+	archive, err := memoexport.ReadAccount(file, u.totalSize, u.state.username)
+	if errors.Is(err, memoexport.ErrAccountMismatch) {
+		return nil, status.Errorf(codes.InvalidArgument, "archive account mismatch")
+	}
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid Memos ZIP")
-	}
-	if archive.Manifest.Scope.Kind != memoexport.ScopeKindUser || archive.Manifest.Scope.User == nil ||
-		archive.Manifest.Scope.User.Username != u.state.username {
-		return nil, status.Errorf(codes.InvalidArgument, "archive account mismatch")
 	}
 	plan, result, err := s.planRestore(ctx, archive, u.state.target)
 	if err != nil {

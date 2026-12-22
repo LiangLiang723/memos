@@ -50,6 +50,35 @@ type File struct {
 // Read validates the container and loads every memo record. It fails on the
 // first hard violation without returning a partial archive.
 func Read(r io.ReaderAt, size int64) (*File, error) {
+	return read(r, size, "")
+}
+
+// ErrAccountMismatch indicates a missing or different archive owner.
+var ErrAccountMismatch = errors.New("archive account mismatch")
+
+// WorkspaceAccountPath returns the stored member ZIP path in a workspace export.
+func WorkspaceAccountPath(username string) string {
+	return "accounts/" + SafeFilename("member-"+username) + ".zip"
+}
+
+// ReadAccount accepts a single-user ZIP or selects one user from a workspace
+// export. A member file cannot contain another workspace export.
+func ReadAccount(r io.ReaderAt, size int64, username string) (*File, error) {
+	if username == "" {
+		return nil, errors.New("missing import account")
+	}
+	archive, err := read(r, size, username)
+	if err != nil {
+		return nil, err
+	}
+	scope := archive.Manifest.Scope
+	if scope.Kind != ScopeKindUser || scope.User == nil || scope.User.Username != username {
+		return nil, ErrAccountMismatch
+	}
+	return archive, nil
+}
+
+func read(r io.ReaderAt, size int64, username string) (*File, error) {
 	reader, err := zip.NewReader(r, size)
 	if err != nil {
 		return nil, errors.Wrap(err, "not a ZIP file")
@@ -96,6 +125,26 @@ func Read(r io.ReaderAt, size int64) (*File, error) {
 		archive.entries[file.Name] = file
 	}
 
+	if username != "" && archive.entries[ManifestEntry] == nil {
+		for path, entry := range archive.entries {
+			if !strings.HasPrefix(path, "accounts/member-") || !strings.HasSuffix(path, ".zip") || strings.Count(path, "/") != 1 ||
+				entry.Method != zip.Store || entry.CompressedSize64 != entry.UncompressedSize64 {
+				return nil, errors.New("invalid workspace member archive")
+			}
+		}
+		member := archive.entries[WorkspaceAccountPath(username)]
+		if member == nil {
+			return nil, ErrAccountMismatch
+		}
+		// The outer validation bounds sizes. Only the requested user's ZIP is
+		// parsed, directly from the upload, with the usual inner archive limits.
+		offset, err := member.DataOffset()
+		length := int64(member.UncompressedSize64)
+		if err != nil || offset < 0 || offset > size-length {
+			return nil, errors.New("invalid workspace member offset")
+		}
+		return Read(io.NewSectionReader(r, offset, length), length)
+	}
 	manifest, err := archive.readManifest()
 	if err != nil {
 		return nil, err

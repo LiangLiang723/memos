@@ -211,6 +211,7 @@ func TestPreparedExportIsAuthenticatedSingleUseAndExpires(t *testing.T) {
 	require.Equal(t, 401, request(http.MethodGet, path+query, "", "").Code)
 	require.Equal(t, 404, request(http.MethodGet, path+query, "", secondCookie).Code)
 	require.Equal(t, 404, request(http.MethodGet, "/file/users/another/export"+query, "", cookie).Code)
+	require.Equal(t, 404, request(http.MethodGet, "/file/workspace/export"+query, "", cookie).Code)
 	require.Equal(t, 404, request(http.MethodGet, path+"?prepared=", "", cookie).Code)
 	res := request(http.MethodGet, path+query, "", cookie)
 	require.Equal(t, 200, res.Code)
@@ -228,4 +229,90 @@ func TestPreparedExportIsAuthenticatedSingleUseAndExpires(t *testing.T) {
 	require.NoFileExists(t, current.file.Name())
 	require.False(t, service.exporting.Load())
 	require.Equal(t, 404, request(http.MethodGet, path+next, "", cookie).Code)
+}
+
+func TestWorkspaceExportScopeAndRestore(t *testing.T) {
+	ctx := t.Context()
+	st, cfg := teststore.NewTestingStoreWithProfile(ctx, t)
+	defer st.Close()
+	admin, err := st.CreateUser(ctx, &store.User{Username: "admin", Role: store.RoleAdmin})
+	require.NoError(t, err)
+	member, err := st.CreateUser(ctx, &store.User{Username: "member", Role: store.RoleUser})
+	require.NoError(t, err)
+	create := func(author *store.User, id string, visibility store.Visibility) *store.Memo {
+		t.Helper()
+		memo, err := st.CreateMemo(ctx, &store.Memo{UID: id, CreatorID: author.ID, Content: id, Visibility: visibility})
+		require.NoError(t, err)
+		return memo
+	}
+	create(admin, "mine", store.Private)
+	create(member, "private", store.Private)
+	public := create(member, "public", store.Public)
+	shared := create(member, "shared", store.Protected)
+	comment := create(member, "comment", store.Protected)
+	_, err = st.UpsertMemoRelation(ctx, &store.MemoRelation{MemoID: comment.ID, RelatedMemoID: public.ID, Type: store.MemoRelationComment})
+	require.NoError(t, err)
+	archived := create(member, "archived", store.Public)
+	state := store.Archived
+	require.NoError(t, st.UpdateMemo(ctx, &store.UpdateMemo{ID: archived.ID, RowStatus: &state}))
+	_, err = st.CreateAttachment(ctx, &store.Attachment{CreatorID: member.ID, UID: "photo", Filename: "pic.png", Type: "image/png", Size: 3, Blob: []byte("png"), MemoID: &shared.ID})
+	require.NoError(t, err)
+
+	service := NewFileServerService(cfg, st, "test")
+	app := echo.New()
+	service.RegisterRoutes(app)
+	download := func(user *store.User) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/file/workspace/export", nil)
+		if user != nil {
+			token, _, err := auth.GenerateAccessTokenV2(user.ID, user.Username, string(user.Role), string(user.RowStatus), user.PasswordHash, []byte("test"))
+			require.NoError(t, err)
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		return res
+	}
+	require.Equal(t, http.StatusUnauthorized, download(nil).Code)
+	require.Equal(t, http.StatusForbidden, download(member).Code)
+	res := download(admin)
+	require.Equal(t, http.StatusOK, res.Code)
+	require.Contains(t, res.Header().Get("Content-Disposition"), "memos-workspace-")
+	require.Contains(t, res.Header().Get("Cache-Control"), "no-store")
+	data := bytes.NewReader(res.Body.Bytes())
+	pack, err := zip.NewReader(data, data.Size())
+	require.NoError(t, err)
+	require.Len(t, pack.File, 2)
+	for _, f := range pack.File {
+		require.EqualValues(t, zip.Store, f.Method)
+		// Opening the exported files individually is still supported.
+		rc, err := f.Open()
+		require.NoError(t, err)
+		content, err := io.ReadAll(rc)
+		require.NoError(t, err)
+		require.NoError(t, rc.Close())
+		one, err := memoexport.Read(bytes.NewReader(content), int64(len(content)))
+		require.NoError(t, err)
+		require.Equal(t, memoexport.WorkspaceAccountPath(one.Manifest.Scope.User.Username), f.Name)
+		_, err = memoexport.ReadAccount(bytes.NewReader(content), int64(len(content)), "unrelated")
+		require.ErrorIs(t, err, memoexport.ErrAccountMismatch)
+	}
+	for username, expected := range map[string][]string{"admin": {"mine"}, "member": {"public", "shared"}} {
+		archive, err := memoexport.ReadAccount(data, data.Size(), username)
+		require.NoError(t, err)
+		var ids []string
+		for _, memo := range archive.Memos {
+			ids = append(ids, memo.UID)
+			require.Equal(t, username, memo.Creator)
+			if memo.UID == "shared" {
+				require.Len(t, memo.Attachments, 1)
+				var photo bytes.Buffer
+				require.NoError(t, archive.CopyAttachment(&photo, &memo.Attachments[0]))
+				require.Equal(t, "png", photo.String())
+			}
+		}
+		require.ElementsMatch(t, expected, ids)
+	}
+	_, err = memoexport.ReadAccount(data, data.Size(), "other")
+	require.ErrorIs(t, err, memoexport.ErrAccountMismatch)
 }
