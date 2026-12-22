@@ -50,7 +50,7 @@ type File struct {
 // Read validates the container and loads every memo record. It fails on the
 // first hard violation without returning a partial archive.
 func Read(r io.ReaderAt, size int64) (*File, error) {
-	return read(r, size, "")
+	return parseContainer(r, size, "")
 }
 
 // ErrAccountMismatch indicates a missing or different archive owner.
@@ -67,7 +67,7 @@ func ReadAccount(r io.ReaderAt, size int64, username string) (*File, error) {
 	if username == "" {
 		return nil, errors.New("missing import account")
 	}
-	archive, err := read(r, size, username)
+	archive, err := parseContainer(r, size, username)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func ReadAccount(r io.ReaderAt, size int64, username string) (*File, error) {
 	return archive, nil
 }
 
-func read(r io.ReaderAt, size int64, username string) (*File, error) {
+func parseContainer(r io.ReaderAt, size int64, username string) (*File, error) {
 	reader, err := zip.NewReader(r, size)
 	if err != nil {
 		return nil, errors.Wrap(err, "not a ZIP file")
