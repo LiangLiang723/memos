@@ -12,7 +12,7 @@ import (
 var Version = "0.27.0"
 
 // Edition is the distribution version shown in settings. Never use it for migrations.
-var Edition = "1.2.34"
+var Edition = "1.2.35"
 
 func GetCurrentVersion() string {
 	return Version
