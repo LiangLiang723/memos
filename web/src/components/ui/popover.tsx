@@ -1,13 +1,20 @@
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as React from "react";
+import { useBackLayer } from "@/hooks/useBackLayer";
 import { cn } from "@/lib/utils";
 
 const Popover = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Root>
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
->(({ ...props }, _ref) => {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />;
+>(({ open, defaultOpen, onOpenChange, ...props }, _ref) => {
+  const [localOpen, setLocalOpen] = React.useState(defaultOpen ?? false);
+  const change = (next: boolean) => {
+    if (open === undefined) setLocalOpen(next);
+    onOpenChange?.(next);
+  };
+  useBackLayer(open ?? localOpen, () => change(false));
+  return <PopoverPrimitive.Root data-slot="popover" open={open ?? localOpen} onOpenChange={change} {...props} />;
 });
 Popover.displayName = "Popover";
 

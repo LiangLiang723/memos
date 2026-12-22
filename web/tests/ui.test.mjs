@@ -6,6 +6,17 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { visibleToolbarCount } from "../src/components/ui/toolbar-layout.ts";
 import { changeScope, dataViews, scopeFor } from "../src/lib/view-scope.ts";
+import { getAttachmentType } from "../src/utils/attachment.ts";
+
+test("playable sound files are inline media while MIDI and documents stay in the attachment list", () => {
+  for (const type of ["audio/flac", "audio/mp4", "audio/webm;codecs=opus", "audio/mpeg", "audio/ogg"]) {
+    assert.equal(getAttachmentType({ type }), "audio/*");
+  }
+  for (const type of ["audio/midi", "audio/x-midi", "application/x-midi", "application/pdf", "text/plain"]) {
+    assert.notEqual(getAttachmentType({ type }), "audio/*");
+  }
+  assert.equal(getAttachmentType({ type: "video/mp4" }), "video/*");
+});
 
 test("the editor uses all available slots before putting the remaining actions under More", () => {
   // With 14px root text, icon-sm is 28px and gap-2 is 7px.
@@ -46,7 +57,7 @@ test("individual scope overrides are independent and a global change clears them
 test("controls and date pickers are implemented in components/ui", () => {
   const root = fileURLToPath(new URL("../src/", import.meta.url));
   const violations = [];
-  const nativeControls = new Set(["button", "input", "select", "option", "textarea", "label", "dialog", "progress"]);
+  const nativeControls = new Set(["button", "input", "select", "option", "textarea", "label", "dialog", "progress", "audio"]);
   for (const path of readdirSync(root, { recursive: true })) {
     const file = path.split(sep).join("/");
     if (!/\.tsx?$/.test(file) || file.startsWith("components/ui/") || file.startsWith("types/proto/")) continue;
@@ -59,6 +70,9 @@ test("controls and date pickers are implemented in components/ui", () => {
       if (ts.isImportDeclaration(node) && node.moduleSpecifier.text.startsWith("@radix-ui/"))
         report(node, "Wrap the primitive in components/ui");
       if (ts.isPropertyAccessExpression(node) && node.name.text === "showPicker") report(node, "Use DatePicker");
+      if (ts.isPropertyAccessExpression(node) && file.endsWith(".tsx") && node.getText() === "window.location.pathname") {
+        report(node, "Use the router location so a blocked Back cannot unmount the current page");
+      }
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const tag = node.tagName.getText();
         if (nativeControls.has(tag)) report(node, `Use a shared component for <${tag}>`);

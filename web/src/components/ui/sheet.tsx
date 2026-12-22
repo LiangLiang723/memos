@@ -1,11 +1,13 @@
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import * as React from "react";
+import { useBackLayer } from "@/hooks/useBackLayer";
 import { cn } from "@/lib/utils";
 
 const Sheet = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Root>, React.ComponentPropsWithoutRef<typeof SheetPrimitive.Root>>(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   ({ ...props }, _ref) => {
+    useBackLayer(Boolean(props.open && props.onOpenChange), () => props.onOpenChange?.(false));
     return <SheetPrimitive.Root data-slot="sheet" {...props} />;
   },
 );

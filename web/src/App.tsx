@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import { useInstance } from "./contexts/InstanceContext";
 import { MemoFilterProvider } from "./contexts/MemoFilterContext";
+import { BackLayerProvider } from "./hooks/useBackLayer";
 import useNavigateTo from "./hooks/useNavigateTo";
 import { useUserLocale } from "./hooks/useUserLocale";
 import { useUserTheme } from "./hooks/useUserTheme";
@@ -57,9 +58,11 @@ const App = () => {
   }, [instanceGeneralSetting.customProfile]);
 
   return (
-    <MemoFilterProvider>
-      <Outlet />
-    </MemoFilterProvider>
+    <BackLayerProvider>
+      <MemoFilterProvider>
+        <Outlet />
+      </MemoFilterProvider>
+    </BackLayerProvider>
   );
 };
 

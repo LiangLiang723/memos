@@ -13,7 +13,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Album } from "@/components/Memories/Album";
 import { BirthdayDialog, useBirthday } from "@/components/Memories/Birthday";
 import { Manage } from "@/components/Memories/Manage";
@@ -135,27 +135,36 @@ function OtherDay({ entries, year, onPick }: { entries: Memory[]; year: number; 
   );
 }
 
+interface JournalFilters {
+  archived?: boolean;
+  year?: string;
+  month?: string;
+  tag?: string;
+  age?: string;
+}
+
 function Journal({ account, storageID }: { account: string; storageID: string }) {
   const t = useTranslate();
   const [params, setParams] = useSearchParams();
   const tab = tabs.find((x) => x === params.get("view")) ?? "today";
   const managing = params.get("view") === "manage";
-  const [archived, setArchived] = useState(false);
-  const [year, setYear] = useState("");
-  const [month, setMonth] = useState("");
-  const [tag, setTag] = useState("");
-  const [age, setAge] = useState("");
+  const location = useLocation();
+  // Keep each view's filters in its own history entry, off the shared URL.
+  const filters: JournalFilters = location.state?.journal ?? {};
+  const { archived = false, year = "", month = "", tag = "", age = "" } = filters;
+  const changeFilters = (update: JournalFilters) => {
+    setParams(params, { replace: true, preventScrollReset: true, state: { ...location.state, journal: { ...filters, ...update } } });
+  };
   const [editingBirthday, setEditingBirthday] = useState(false);
   const sharedLink = params.get("birthday") === "workspace";
   const settings = useBirthday(storageID, sharedLink);
   const { birthday, temporary } = settings;
   const closeBirthday = () => {
     setEditingBirthday(false);
-    setAge("");
-    if (sharedLink) {
+    if (sharedLink || age) {
       const next = new URLSearchParams(params);
       next.delete("birthday");
-      setParams(next, { replace: true, preventScrollReset: true });
+      setParams(next, { replace: true, preventScrollReset: true, state: { ...location.state, journal: { ...filters, age: "" } } });
     }
   };
   const query = useDiaryEntries("memories", account, undefined, false, managing && archived);
@@ -190,12 +199,8 @@ function Journal({ account, storageID }: { account: string; storageID: string })
     [period, tag, age, birthday],
   );
   function go(next: MemoryTab | "manage", y = "", m = "", label = "") {
-    setParams({ view: next }, { replace: true });
-    setYear(y);
-    setMonth(m);
-    setTag(label);
-    setAge("");
-    setArchived(false);
+    const sameView = managing ? next === "manage" : next === tab;
+    setParams({ view: next }, { replace: sameView, state: { journal: { year: y, month: m, tag: label } } });
   }
   const actions = (
     <div className="flex items-center gap-1">
@@ -269,16 +274,14 @@ function Journal({ account, storageID }: { account: string; storageID: string })
                   { value: "archived", label: t("common.archived") },
                 ]}
                 onChange={(next) => {
-                  setArchived(next === "archived");
-                  setYear("");
-                  setMonth("");
+                  changeFilters({ archived: next === "archived", year: "", month: "" });
                 }}
               />
             )}
             <OptionSelect
               label={t("memory.selectYear")}
               value={activeYear}
-              onChange={setYear}
+              onChange={(year) => changeFilters({ year })}
               options={[
                 ...(tab !== "year" || managing ? [{ value: "", label: t("memory.allYears") }] : []),
                 ...years.map((value) => ({ label: value, value })),
@@ -288,7 +291,7 @@ function Journal({ account, storageID }: { account: string; storageID: string })
               <OptionSelect
                 label={t("memory.selectMonth")}
                 value={month}
-                onChange={setMonth}
+                onChange={(month) => changeFilters({ month })}
                 options={[
                   { value: "", label: t("memory.allMonths") },
                   ...Array.from({ length: 12 }, (_, i) => ({
@@ -303,7 +306,7 @@ function Journal({ account, storageID }: { account: string; storageID: string })
                 <OptionSelect
                   label={t("memory.tag")}
                   value={tag}
-                  onChange={setTag}
+                  onChange={(tag) => changeFilters({ tag })}
                   className="max-w-52"
                   options={[
                     { value: "", label: t("memory.allTags") },
@@ -315,7 +318,7 @@ function Journal({ account, storageID }: { account: string; storageID: string })
                   <OptionSelect
                     label={t("memory.selectAge")}
                     value={age}
-                    onChange={setAge}
+                    onChange={(age) => changeFilters({ age })}
                     options={[
                       { value: "", label: t("memory.allAges") },
                       ...ages.map((n) => ({ value: String(n), label: t("memory.ageRange", { age: n }) })),

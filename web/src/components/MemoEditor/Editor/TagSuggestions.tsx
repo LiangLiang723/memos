@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { matchPath } from "react-router-dom";
+import { useMatch } from "react-router-dom";
 import OverflowTip from "@/components/kit/OverflowTip";
 import { useTagCounts } from "@/hooks/useUserQueries";
 import { Routes } from "@/router";
@@ -9,7 +9,7 @@ import { useSuggestions } from "./useSuggestions";
 
 export default function TagSuggestions({ editorRef, editorActions }: TagSuggestionsProps) {
   // On explore page, show all users' tags; otherwise show current user's tags
-  const isExplorePage = Boolean(matchPath(Routes.EXPLORE, window.location.pathname));
+  const isExplorePage = Boolean(useMatch(Routes.EXPLORE));
   const { data: tagCount = {} } = useTagCounts(!isExplorePage);
 
   const sortedTags = useMemo(() => {

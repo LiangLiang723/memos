@@ -1,6 +1,6 @@
 import { uniqBy } from "lodash-es";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 
 export type FilterFactor =
   | "tagSearch"
@@ -56,8 +56,8 @@ const MemoFilterContext = createContext<MemoFilterContextValue | null>(null);
 
 export function MemoFilterProvider({ children }: { children: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const lastSyncedUrlRef = useRef("");
-  const lastSyncedStoreRef = useRef("");
+  const location = useLocation();
+  const lastSyncedUrlRef = useRef(searchParams.get("filter") || "");
 
   // Initialize from URL
   const [filters, setFiltersState] = useState<MemoFilter[]>(() => {
@@ -65,32 +65,28 @@ export function MemoFilterProvider({ children }: { children: ReactNode }) {
   });
   const [shortcut, setShortcutState] = useState<string | undefined>(undefined);
 
-  // Sync URL to state when URL changes externally
+  // A history traversal wins over the previous page's filters. Don't write
+  // the old state back to the URL while React is applying the new filters.
   useEffect(() => {
     const filterParam = searchParams.get("filter") || "";
     if (filterParam !== lastSyncedUrlRef.current) {
       lastSyncedUrlRef.current = filterParam;
-      const newFilters = parseFilterQuery(filterParam);
-      setFiltersState(newFilters);
-      lastSyncedStoreRef.current = stringifyFilters(newFilters);
+      setFiltersState(parseFilterQuery(filterParam));
+      return;
     }
-  }, [searchParams]);
 
-  // Sync state to URL when state changes
-  useEffect(() => {
     const storeString = stringifyFilters(filters);
-    if (storeString !== lastSyncedStoreRef.current && storeString !== lastSyncedUrlRef.current) {
-      lastSyncedStoreRef.current = storeString;
+    if (storeString !== filterParam) {
       const newParams = new URLSearchParams(searchParams);
       if (filters.length > 0) {
         newParams.set("filter", storeString);
       } else {
         newParams.delete("filter");
       }
-      setSearchParams(newParams, { replace: true });
-      lastSyncedUrlRef.current = filters.length > 0 ? storeString : "";
+      setSearchParams(newParams, { replace: true, state: location.state });
+      lastSyncedUrlRef.current = storeString;
     }
-  }, [filters, searchParams, setSearchParams]);
+  }, [filters, searchParams, setSearchParams, location.state]);
 
   const getFiltersByFactor = useCallback((factor: FilterFactor) => filters.filter((f) => f.factor === factor), [filters]);
 

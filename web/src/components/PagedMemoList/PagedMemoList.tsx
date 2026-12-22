@@ -90,8 +90,9 @@ const PagedMemoList = (props: Props) => {
   const jumpFetchAttemptsRef = useRef(0);
   const jumpInstantRef = useRef(false);
 
-  // Show memo editor only on the root route
-  const showMemoEditor = Boolean(matchPath(Routes.ROOT, window.location.pathname));
+  // The address bar briefly changes during a blocked Back. Keep the draft
+  // mounted until the router actually leaves the home page.
+  const showMemoEditor = Boolean(matchPath(Routes.ROOT, location.pathname));
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useInfiniteMemos(
     {
@@ -159,6 +160,8 @@ const PagedMemoList = (props: Props) => {
       setJumpDate(matched[1]);
       jumpFetchAttemptsRef.current = 0;
       jumpInstantRef.current = false;
+    } else {
+      setJumpDate(null);
     }
   }, [location.hash]);
 

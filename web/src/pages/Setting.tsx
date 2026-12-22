@@ -11,7 +11,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import MobileHeader from "@/components/MobileHeader";
 import InstanceSection from "@/components/Settings/InstanceSection";
 import MapSettings from "@/components/Settings/MapSettings";
@@ -55,6 +55,7 @@ const Setting = () => {
   const t = useTranslate();
   const sm = useMediaQuery("sm");
   const location = useLocation();
+  const navigate = useNavigate();
   const user = useCurrentUser();
   const { profile, fetchSetting } = useInstance();
   const [state, setState] = useState<State>({
@@ -94,9 +95,12 @@ const Setting = () => {
     })();
   }, [isHost, fetchSetting]);
 
-  const handleSectionSelectorItemClick = useCallback((settingSection: SettingSection) => {
-    window.location.hash = settingSection;
-  }, []);
+  const handleSectionSelectorItemClick = useCallback(
+    (settingSection: SettingSection) => {
+      if (location.hash !== `#${settingSection}`) navigate({ search: location.search, hash: settingSection });
+    },
+    [location.hash, location.search, navigate],
+  );
 
   return (
     <section className="@container w-full max-w-5xl min-h-full flex flex-col justify-start items-start sm:pt-3 md:pt-6 pb-8">

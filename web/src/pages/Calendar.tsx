@@ -61,7 +61,7 @@ export default function Calendar() {
   const go = (date: string) => {
     if (!dayjs(date).isValid()) return;
     setEditing(false);
-    setParams({ date }, { replace: true, preventScrollReset: true });
+    if (date !== selected) setParams({ date }, { preventScrollReset: true });
   };
   const locale = i18n.resolvedLanguage || i18n.language;
   const dayLabel = day.toDate().toLocaleDateString(locale, { month: "long", day: "numeric", weekday: "short" });
