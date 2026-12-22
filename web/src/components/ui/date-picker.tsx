@@ -50,6 +50,7 @@ export function DatePicker({
           disabled={disabled}
           size={variant === "compact" ? "sm" : "default"}
           aria-label={label}
+          aria-description={text || undefined}
           title={text || label}
           className={cn(
             "min-w-0 gap-2 tabular-nums",

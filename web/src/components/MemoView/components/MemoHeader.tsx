@@ -34,7 +34,7 @@ const MemoHeader: React.FC<MemoHeaderProps> = ({ showCreator, showVisibility, sh
 
   return (
     <div className="w-full flex flex-row justify-between items-center gap-2">
-      <div className="w-auto max-w-[calc(100%-8rem)] grow flex flex-row justify-start items-center">
+      <div className="min-w-0 flex-1 flex items-center">
         {showCreator && creator ? (
           <CreatorDisplay creator={creator} displayTime={displayTime} onGotoDetail={onGotoDetail} />
         ) : (
@@ -42,10 +42,10 @@ const MemoHeader: React.FC<MemoHeaderProps> = ({ showCreator, showVisibility, sh
         )}
       </div>
 
-      <div className="flex flex-row justify-end items-center select-none shrink-0 gap-2">
+      <div className="flex items-center select-none shrink-0 gap-1.5">
         {currentUser && !isArchived && (
           <ReactionSelector
-            className={cn("border-none w-auto h-auto", reactionSelectorOpen && "block!", "block sm:hidden sm:group-hover:block")}
+            className={cn("border-none", !reactionSelectorOpen && "sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100")}
             memo={memo}
             onOpenChange={setReactionSelectorOpen}
           />
@@ -92,13 +92,13 @@ interface CreatorDisplayProps {
 }
 
 const CreatorDisplay: React.FC<CreatorDisplayProps> = ({ creator, displayTime, onGotoDetail }) => (
-  <div className="w-full flex flex-row justify-start items-center">
+  <div className="w-full min-w-0 flex items-center">
     <Link className="w-auto hover:opacity-80 rounded-md transition-colors" to={`/u/${encodeURIComponent(creator.username)}`} viewTransition>
       <UserAvatar className="mr-2 shrink-0" avatarUrl={creator.avatarUrl} />
     </Link>
-    <div className="w-full flex flex-col justify-center items-start">
+    <div className="min-w-0 flex-1 flex flex-col justify-center items-start">
       <Link
-        className="block leading-tight hover:opacity-80 rounded-md transition-colors truncate text-muted-foreground"
+        className="block max-w-full leading-tight hover:opacity-80 rounded-md transition-colors truncate text-muted-foreground"
         to={`/u/${encodeURIComponent(creator.username)}`}
         viewTransition
       >
@@ -106,7 +106,7 @@ const CreatorDisplay: React.FC<CreatorDisplayProps> = ({ creator, displayTime, o
       </Link>
       <Action
         type="button"
-        className="w-auto -mt-0.5 text-xs leading-tight text-muted-foreground select-none cursor-pointer hover:opacity-80 transition-colors text-left"
+        className="max-w-full break-keep text-xs leading-tight text-muted-foreground select-none cursor-pointer hover:opacity-80 transition-colors text-left"
         onClick={onGotoDetail}
       >
         {displayTime}
@@ -123,7 +123,7 @@ interface TimeDisplayProps {
 const TimeDisplay: React.FC<TimeDisplayProps> = ({ displayTime, onGotoDetail }) => (
   <Action
     type="button"
-    className="w-full text-sm leading-tight text-muted-foreground select-none cursor-pointer hover:text-foreground transition-colors text-left"
+    className="w-full break-keep text-sm leading-tight text-muted-foreground select-none cursor-pointer hover:text-foreground transition-colors text-left"
     onClick={onGotoDetail}
   >
     {displayTime}

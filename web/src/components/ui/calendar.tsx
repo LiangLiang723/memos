@@ -44,6 +44,7 @@ export function Calendar({ value, onChange, mode = "date", min = "1000-01-01", m
     weekStartDayOffset: firstDay,
     today,
     selectedDate: value,
+    fixedWeeks: true,
   });
   const move = (next: string, view: Panel = panel) => {
     const target = clamp(next);
@@ -102,7 +103,12 @@ export function Calendar({ value, onChange, mode = "date", min = "1000-01-01", m
     panel === "days"
       ? weeks
           .flatMap((w) => w.days)
-          .map((d) => ({ id: d.date, label: String(d.label), outside: !d.isCurrentMonth, disabled: d.date < min || d.date > max }))
+          .map((d) => ({
+            id: d.date,
+            label: String(d.label),
+            outside: !d.isCurrentMonth,
+            disabled: d.date.length !== 10 || d.date < min || d.date > max,
+          }))
       : Array.from({ length: 12 }, (_, i) => {
           const years = panel === "years";
           const id = years ? String(firstYear + i) : date.month(i).format(MONTH);
@@ -158,7 +164,7 @@ export function Calendar({ value, onChange, mode = "date", min = "1000-01-01", m
           <ChevronRightIcon />
         </Button>
       </div>
-      <div ref={grid} role="grid" aria-label={title} onKeyDown={keyDown} className="flex min-h-[15.75rem] flex-col justify-start gap-0.5">
+      <div ref={grid} role="grid" aria-label={title} onKeyDown={keyDown} className="flex flex-col justify-start gap-0.5">
         {panel === "days" && (
           <div role="row" className="grid grid-cols-7">
             {weekDays.map((d) => (
@@ -184,7 +190,7 @@ export function Calendar({ value, onChange, mode = "date", min = "1000-01-01", m
                     onClick={() => choose(id)}
                     className={cn(
                       "grid w-full place-items-center rounded-lg text-sm tabular-nums hover:bg-muted focus-visible:ring-offset-0 disabled:opacity-30",
-                      panel === "days" ? "h-9" : "h-[3.75rem]",
+                      panel === "days" ? "h-10 [@media(max-height:700px)]:h-8" : "h-[4.25rem] [@media(max-height:700px)]:h-[3.5rem]",
                       outside && "text-muted-foreground/60",
                       now && !selected && "bg-primary/10 font-semibold text-primary",
                       selected && "bg-primary font-semibold text-primary-foreground hover:bg-primary/90",

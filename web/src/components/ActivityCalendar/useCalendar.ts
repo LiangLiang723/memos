@@ -10,6 +10,7 @@ export interface UseCalendarMatrixParams {
   weekStartDayOffset: number;
   today: string;
   selectedDate: string;
+  fixedWeeks?: boolean;
 }
 
 const createCalendarDayCell = (
@@ -55,6 +56,7 @@ export const useCalendarMatrix = ({
   weekStartDayOffset,
   today,
   selectedDate,
+  fixedWeeks = false,
 }: UseCalendarMatrixParams): CalendarMatrixResult => {
   return useMemo(() => {
     // Determine the start of the month and its formatted key (YYYY-MM)
@@ -71,7 +73,8 @@ export const useCalendarMatrix = ({
     let maxCount = 0;
 
     // Iterate through each day in the calendar grid
-    for (let index = 0; index < dayCount; index += 1) {
+    const cellCount = fixedWeeks ? 6 * DAYS_IN_WEEK : dayCount;
+    for (let index = 0; index < cellCount; index += 1) {
       const current = calendarStart.add(index, "day");
       const weekIndex = Math.floor(index / DAYS_IN_WEEK);
 
@@ -90,5 +93,5 @@ export const useCalendarMatrix = ({
       weekDays: rotatedWeekDays,
       maxCount: Math.max(maxCount, MIN_COUNT),
     };
-  }, [month, data, weekDays, weekStartDayOffset, today, selectedDate]);
+  }, [month, data, weekDays, weekStartDayOffset, today, selectedDate, fixedWeeks]);
 };

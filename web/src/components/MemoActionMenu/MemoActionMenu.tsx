@@ -56,7 +56,7 @@ const MemoActionMenu = (props: MemoActionMenuProps) => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-4">
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={t("common.more")}>
           <MoreVerticalIcon className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>

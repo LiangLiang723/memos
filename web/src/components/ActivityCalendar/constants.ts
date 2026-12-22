@@ -14,8 +14,8 @@ export const INTENSITY_THRESHOLDS = {
 } as const;
 
 export const CELL_STYLES = {
-  HIGH: "bg-primary text-primary-foreground shadow-primary-3d border-transparent",
-  MEDIUM: "bg-primary/85 text-primary-foreground shadow-primary-3d border-transparent",
+  HIGH: "bg-primary text-primary-foreground shadow-xs border-transparent",
+  MEDIUM: "bg-primary/85 text-primary-foreground shadow-xs border-transparent",
   LOW: "bg-primary/70 text-primary-foreground border-transparent",
   MINIMAL: "bg-primary/50 text-foreground border-transparent",
   EMPTY: "bg-muted/20 text-muted-foreground hover:bg-muted/30 border-border/10",
